@@ -1,7 +1,7 @@
 # Publish a verified public beta built by Moodflow Package on main.
 # This script runs after all system-acceptance jobs succeed. It creates a draft,
 # verifies uploaded asset digests against local bytes, then publishes it.
-param([Parameter(Mandatory)][long]$RunId,[Parameter(Mandatory)][string]$Version)
+param([Parameter(Mandatory)][long]$RunId,[Parameter(Mandatory)][long]$PortableRunId,[Parameter(Mandatory)][string]$Version)
 $ErrorActionPreference = 'Stop'
 $repo = 'young8290/Moodflow'
 if ($Version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.[1-9][0-9]*$') { throw 'Expected a numbered beta version.' }
@@ -19,6 +19,8 @@ $jobs = Get-Json @('api',"repos/$repo/actions/runs/$RunId/jobs?per_page=100")
 foreach ($name in @('Windows 安装包','Windows 安装与卸载验收','Windows 完整包界面与原生调用验收','Windows 真实 TSF 与权限隔离验收')) {
     if (@($jobs.jobs | Where-Object { $_.name -ceq $name -and $_.conclusion -ceq 'success' }).Count -ne 1) { throw "Missing successful acceptance job: $name" }
 }
+$portableRun = Get-Json @('api',"repos/$repo/actions/runs/$PortableRunId")
+if ($portableRun.name -cne 'Windows Portable Acceptance' -or $portableRun.head_repository.full_name -cne $repo -or $portableRun.head_branch -cne 'main' -or $portableRun.conclusion -cne 'success') { throw 'Successful portable acceptance is required.' }
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $work = Join-Path $root "dist/public-$Version-$RunId"
 if (Test-Path -LiteralPath $work) { throw "Use a fresh candidate output directory; existing evidence is at $work" }
@@ -26,9 +28,12 @@ New-Item -ItemType Directory -Path $work | Out-Null
 foreach ($artifact in @('Moodflow-Setup','Moodflow-Install-Smoke','Moodflow-Hub-UI','Moodflow-TSF-E2E','stage-windows')) {
     Invoke-Gh @('run','download',"$RunId",'-R',$repo,'-n',$artifact,'-D',(Join-Path $work $artifact)) | Out-Host
 }
+Invoke-Gh @('run','download',"$PortableRunId",'-R',$repo,'-n','Moodflow-Portable-Smoke','-D',(Join-Path $work 'Moodflow-Portable-Smoke')) | Out-Host
 $dist = Join-Path $work 'Moodflow-Setup'
 $distribution = Get-Content -LiteralPath (Join-Path $dist 'distribution.json') -Raw | ConvertFrom-Json
 if ($distribution.version -cne $Version -or $distribution.commit -cne $run.head_sha -or -not $distribution.portablePayloadVerified -or $distribution.setupSignature -cne 'NotSigned') { throw 'Candidate distribution identity or signing state does not match.' }
+$portableReceipt = Get-Content -LiteralPath (Join-Path $work 'Moodflow-Portable-Smoke/portable-smoke.json') -Raw | ConvertFrom-Json
+if ($portableReceipt.failure -or $portableReceipt.version -cne $Version -or $portableReceipt.portableSha256 -cne $distribution.portable.sha256 -or @($portableReceipt.checks).Count -ne 4) { throw 'Portable runtime evidence does not match the candidate.' }
 foreach ($asset in @($distribution.setup,$distribution.portable)) {
     $file = Get-Item -LiteralPath (Join-Path $dist $asset.name)
     $sha = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -53,7 +58,7 @@ foreach ($kind in $tokens.Keys) {
 }
 $metadata = Get-Content -LiteralPath (Join-Path $dist 'latest.json') -Raw | ConvertFrom-Json
 if ($metadata.version -cne $Version -or $metadata.tag -cne $tag -or $metadata.sha256 -cne $distribution.setup.sha256 -or $metadata.size -ne $distribution.setup.size) { throw 'Published update metadata mismatch.' }
-$receipt = [ordered]@{version=$Version;sourceCommit=$run.head_sha;workflowRun=$RunId;distribution=$distribution;installer=$install.tests;nativeUi=$ui.checks;tsf=$tokens;signature='NotSigned'}
+$receipt = [ordered]@{version=$Version;sourceCommit=$run.head_sha;workflowRun=$RunId;portableRun=$PortableRunId;distribution=$distribution;installer=$install.tests;portable=$portableReceipt.checks;nativeUi=$ui.checks;tsf=$tokens;signature='NotSigned'}
 $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $dist 'acceptance.json') -Encoding utf8
 $notes = @"
 <!-- user-facing:start -->
@@ -68,7 +73,7 @@ Moodflow Windows $Version 公开测试版
 - AI 联网、加密同步需用户自行配置服务。正式市场源、多屏及部分第三方应用仍在进一步验收。请勿将测试版作为重要资料的唯一副本。
 <!-- user-facing:end -->
 
-自动验证：六阶段安装卸载、十项打包界面、普通/AppContainer/LPAC 三类真实 TSF 宿主、双架构 COM 权限及便携文件完整性均已通过。
+自动验证：六阶段安装卸载、十项打包界面、普通/AppContainer/LPAC 三类真实 TSF 宿主、双架构 COM 权限、便携文件完整性和便携启动、停止、重启均已通过。
 
 构建来源：https://github.com/$repo/actions/runs/$RunId
 对应源码：$($run.head_sha)
