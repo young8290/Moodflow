@@ -32,19 +32,16 @@ Moodflow 由两部分组成：
 
 - **输入法**：五笔 86、全拼、双拼、五笔拼音混输；方案文件驱动，亮暗主题随系统切换；简繁转换、快捷输入、命令栏、
   反查、按应用切换方案。
-- **输入扩展**（从 [XSIME](https://github.com/scholay/xsime) 吸收，ADR 0056；代码已完成，**尚未在真机上验收**）：
+- **输入扩展**（从 [XSIME](https://github.com/scholay/xsime) 吸收，ADR 0056）：
   - Buffer：确认的字先进一个工作台，攒好了再一块一块发到输入框（`Alt+Shift+B` 绑定，`Ctrl+Shift+Enter` 发送）；
   - 候选矩阵：候选多于一页时按 `↓` 展开成最多 3 行（`ui.candidate.matrix`，出厂关）；
   - 剪贴板历史：最近复制的文本与链接，可收藏（`[clipboard] enabled`，出厂关；`Ctrl+Shift+H` 打开）；
   - 并击：几个键同时按（或先左手后右手）出一个拼音（`[chord] enabled`，出厂关）；Android 上是触屏并击；
-  - Rime 方案与词库导入（命令行 `moodflow_input schema import-rime`）；
+  - Rime 方案与词库导入（Hub 设置中的预览与确认，也支持命令行）；
   - 打字测速（Hub 看板；Android 设置应用），练习不计入日常统计；
   - 用户词库打不开时会提示，不再悄悄不保存。
-- **规划中（XSIME 吸收二期，ADR 0057，尚未开工）**：工作区（终端 / 对话 / 收件）、截图录屏与 OCR、笔记与资料库、
-  密码库、同步到你自己选的文件夹（默认端到端加密）、LaTeX、文献引用、Android 上的 AI 与离线翻译，见
-  [二期计划](docs/design/xsime-extended-plan.md)。
-- **插件**（ADR 0054）：WASM 沙箱插件与内容包，默认无权限、按能力声明放行；密码框、无痕模式里插件收不到任何输入。
-  核心已完成，插件管理页和插件市场还没有，见 [插件系统设计](docs/design/plugin-system.md)。
+- **Windows 工具箱**：资料库、离线词典、文献引用、密码库、截图录屏与 OCR、工作区、终端、加密文件夹/WebDAV 同步、AI 写作与翻译、LaTeX 转换。详细功能与验证范围见 [Windows 交付清单](docs/design/xsime-windows-delivery.md)。
+- **插件**（ADR 0054）：WASM 沙箱插件与内容包，按能力声明授权。插件管理、签名目录和社区入口已接入，官方市场源待配置。
 - **心情感知**：根据打字节奏推断当下的状态，用天气表示（晴、风、云、雨、雷、夜）；可随时暂停，暂停期间什么都不记录。
 - **桌宠**：内置晴晴，也能导入 Codex / petdex 格式的桌宠；可以拖、扔，会沿屏幕底边散步。
 - **陪伴**：聊天、信件、专注时段与专注计时、适时的小提醒；连续情绪低落时给出求助入口。
@@ -53,7 +50,9 @@ Moodflow 由两部分组成：
 
 ## 安装与运行
 
-目前没有公开的安装包，需要从源码构建（Windows 10/11，64 位）：
+Windows 10/11（64 位）公开测试版将在 [GitHub Releases](https://github.com/young8290/Moodflow/releases) 提供安装版与便携版。测试版暂未购买代码签名证书，安装器可能显示未知发布者。请从项目官方发布页下载并核对 SHA-256。安装版运行 Setup.exe，便携版解压后运行 wind_portable.exe（系统需 WebView2）。
+
+开发者也可从源码构建：
 
 ```powershell
 .\scripts\dev.ps1          # 打开菜单：构建、部署、运行

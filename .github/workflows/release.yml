@@ -39,7 +39,9 @@ name: Release
 # 于是 fork 既能跑 CI,也能跑通完整的发版流程。
 on:
   push:
-    tags: ['v*']
+    tags:
+      - 'v*'
+      - '!v*-beta*'
   workflow_dispatch: {}     # 手动触发:走完整打包,只产出可测 artifact,不发 Release
 
 permissions:

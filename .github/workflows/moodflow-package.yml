@@ -1,5 +1,5 @@
 # Moodflow 安装包（A-10，产品书 11 FR-OPS-01/02）：在 Windows 上出一个可安装的 Moodflow-Setup-<版本>.exe，
-# 上传为 Actions 产物，供组员下载到真机上试装。只出 Windows 安装包，不发 Release、不签名、不传 CDN。
+# 构建 Windows 安装包和便携包，执行真实系统验收并保留签名前的中转包。
 #
 # 上游的 release.yml 仍是 Moodflow 的三平台发版流程（macOS / Linux / R2 上传，产物名 Moodflow-*），Moodflow 不用它。
 # 打包复用 scripts/dev.ps1 的 8 号命令：核心、双架构 TSF、Hub、捕获助手、设置端、便携启动器和数据。
@@ -21,11 +21,16 @@ on:
         type: choice
         options: [all, hub, install]
         default: all
+      release_version:
+        description: "公开 Windows beta 候选版本（例如 0.124.1-beta.1）；仅 main，须与 docs/VERSION 一致"
+        required: false
+        default: ""
   pull_request:
     branches: [main]
     paths:
       - "config/app.toml"
       - "scripts/dev.ps1"
+      - "scripts/moodflow/verify-windows-distribution.ps1"
       - ".github/workflows/moodflow-package.yml"
 
 concurrency:
@@ -66,7 +71,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: young8290/moodflow-setting
-          ref: eefaad72a39d95ecd2f31e9c9538c94ce3ccf191
+          ref: c6e7682ee2f1c725cf7291f982bea83d4d6e410b
           path: moodflow-setting
       - name: 检出 moodflow-portable
         uses: actions/checkout@v4
@@ -92,17 +97,47 @@ jobs:
 
       # 试装用的开发占位版本：docs/VERSION 加上提交号，和 release.yml 手动触发时的口径一致
       - name: 写入版本号
-        shell: bash
+        shell: pwsh
         working-directory: Moodflow
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+          REUSE_RUN: ${{ inputs.reuse_run }}
+          ACCEPTANCE: ${{ inputs.acceptance }}
+          INSTALLER_REF: ${{ inputs.installer_ref }}
         run: |
-          V="$(tr -d '[:space:]' < docs/VERSION)-dev.${GITHUB_SHA:0:8}"
-          printf '%s' "$V" > docs/VERSION
-          echo "version = $V"
+          $base = (Get-Content docs/VERSION -Raw).Trim()
+          if ($env:RELEASE_VERSION) {
+            if ($env:GITHUB_REF -cne 'refs/heads/main' -or $env:RELEASE_VERSION -cne $base -or
+                $base -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.[1-9][0-9]*$' -or
+                $env:REUSE_RUN -or $env:ACCEPTANCE -cne 'all' -or
+                $env:INSTALLER_REF -cne 'c7d0d0cd50c036f2405e3fb457e9863d1300e87e') { throw 'Invalid public beta build request.' }
+            $version = $base
+          } else { $version = "$base-dev.$($env:GITHUB_SHA.Substring(0,8))" }
+          [IO.File]::WriteAllText((Join-Path $PWD 'docs/VERSION'),$version)
+          Write-Host "version = $version"
 
       - name: 构建并打包安装程序
         shell: pwsh
         working-directory: Moodflow
         run: .\scripts\dev.ps1 8
+
+      - name: 打包便携版和签名中转产物
+        shell: pwsh
+        working-directory: Moodflow
+        run: |
+          .\scripts\dev.ps1 9s
+          if ($LASTEXITCODE -ne 0) { throw 'Portable package failed.' }
+          .\scripts\dev.ps1 stage
+          if ($LASTEXITCODE -ne 0) { throw 'Signing stage failed.' }
+
+      - name: 验证发布资产、更新元数据和便携内容
+        shell: pwsh
+        working-directory: Moodflow
+        run: |
+          $version = (Get-Content docs/VERSION -Raw).Trim()
+          ./scripts/moodflow/verify-windows-distribution.ps1 -Dist dist -Payload build -Version $version
+          & ../moodflow-installer/target/release/moodflow-packer.exe verify --file "dist/Moodflow-Setup-$version.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Installer archive integrity failed.' }
 
       - name: 上传安装包
         uses: actions/upload-artifact@v4
@@ -111,8 +146,20 @@ jobs:
           path: |
             Moodflow/dist/Moodflow-Setup-*.exe
             Moodflow/dist/Moodflow-Setup-*.exe.sha256
+            Moodflow/dist/Moodflow-Portable-*.zip
+            Moodflow/dist/Moodflow-Portable-*.zip.sha256
+            Moodflow/dist/latest.json
+            Moodflow/dist/distribution.json
           if-no-files-found: error
           retention-days: 14
+
+      - name: 上传签名前中转产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-windows
+          path: Moodflow/dist/Moodflow-Stage-*.zip
+          if-no-files-found: error
+          retention-days: 30
 
       - name: 上传已验证构建文件
         uses: actions/upload-artifact@v4
@@ -124,7 +171,7 @@ jobs:
 
   reuse:
     name: 复用相同生产源码的已验证产物
-    if: ${{ inputs.reuse_run != '' }}
+    if: ${{ inputs.reuse_run != '' && inputs.release_version == '' }}
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
