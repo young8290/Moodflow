@@ -1,0 +1,47 @@
+name: Windows Portable Acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      package_run:
+        description: "Moodflow Package run containing the verified portable ZIP"
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  portable:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Moodflow
+      - name: 核对候选构建来源
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_RUN: ${{ inputs.package_run }}
+        run: |
+          if ($env:PACKAGE_RUN -notmatch '^[1-9][0-9]{0,18}$') { throw 'Invalid run id' }
+          $run = gh api "repos/young8290/Moodflow/actions/runs/$env:PACKAGE_RUN" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $run.name -cne 'Moodflow Package' -or $run.head_repository.full_name -cne 'young8290/Moodflow' -or $run.head_branch -cne 'main') { throw 'Unexpected package source' }
+          $jobs = gh api "repos/young8290/Moodflow/actions/runs/$env:PACKAGE_RUN/jobs" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or @($jobs.jobs | Where-Object { $_.name -ceq 'Windows 安装包' -and $_.conclusion -ceq 'success' }).Count -ne 1) { throw 'Package build must have passed.' }
+      - uses: actions/download-artifact@v4
+        with:
+          name: Moodflow-Setup
+          path: Moodflow/dist
+          run-id: ${{ inputs.package_run }}
+          github-token: ${{ github.token }}
+      - name: 实际启动和停止便携程序
+        shell: pwsh
+        working-directory: Moodflow
+        run: ./scripts/moodflow/ci-portable-smoke.ps1 -Dist dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Moodflow-Portable-Smoke
+          path: Moodflow/dist/portable-smoke.json
+          if-no-files-found: error
