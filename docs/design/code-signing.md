@@ -40,3 +40,18 @@
 ```
 
 发布前还需在真正的证书环境中验收：签名整个包、解包验证内部 PE、验证卸载器 overlay 仍可读、验证更新清单哈希对应签名后的 Setup。尚未购买证书时，这些验收不能标记完成。PE 的产品名称来自 Moodflow 清单；Windows 显示的已验证发布者身份来自证书，不能靠改字符串或自签证书代替。
+
+## Windows 公开测试版发布
+
+维护者已决定先提供免费未签名测试版。Windows 的发布入口是 [Moodflow Package](https://github.com/young8290/Moodflow/actions/workflows/moodflow-package.yml)，三套配套程序均使用 Moodflow 自己的公开仓库及固定提交。
+
+1. 将 `docs/VERSION` 更新为全新的 `X.Y.Z-beta.N`，提交并推送 `main`。
+2. 在 Moodflow Package 上选择 `main`、`acceptance=all`、填入完全相同的 `release_version`，等待全部验收通过。
+3. 在 [Windows Portable Acceptance](https://github.com/young8290/Moodflow/actions/workflows/windows-portable-acceptance.yml) 填入该构建的运行编号，验证实际便携启动、停止及数据保留。
+4. 在仓库根目录执行：
+
+   ```powershell
+   .\scripts\moodflow\publish-windows-beta.ps1 -RunId <打包运行编号> -PortableRunId <便携验收编号> -Version X.Y.Z-beta.N
+   ```
+
+发布脚本下载真实验收记录、安装包、便携包和签名前中转 ZIP，核对分发文件与报告中的哈希，在 GitHub 上创建草稿后核对上传资产的摘要，最后发布为预发行版本。设置程序的 beta 检查使用 GitHub 公共版本列表，校验安装包的 SHA-256 和大小。签名证书到位后应选用新的版本号，对该版本的中转文件执行 `dev.ps1 unstage`、`dev.ps1 sign 8s` 和 `dev.ps1 sign 9s`，完成签名及运行验收后发布。已公开测试版保留原有文件和校验值。

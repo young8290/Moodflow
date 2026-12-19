@@ -80,13 +80,9 @@ jobs:
     runs-on: windows-2022
     env:
       BUILD_VERSION: ${{ needs.prep.outputs.version }}
-      # secrets 上下文在 step 的 if: 里不可用,只能在 job 级 env 里先求值。
-      # 这里存的是布尔结果而非 token 本身,避免把密文散布到每个 step 的环境变量里。
-      HAS_SETTING_TOKEN: ${{ secrets.MOODFLOW_REPOS_TOKEN != '' && 'true' || 'false' }}
+      MF_REQUIRE_HUB: '1'
     steps:
-      # 多仓库需为同级目录:dev.ps1 用 ../moodflow-installer / ../moodflow-portable;
-      # moodflow-setting 另需 ../moodflow-ui-rust 与 ../Moodflow。均 checkout 到 $GITHUB_WORKSPACE 下平级。
-      # 下面三个仓已开源,checkout 走默认 GITHUB_TOKEN,无需额外 PAT。
+      # Windows 使用与 moodflow-package.yml 一致的三个公开配套仓库及固定提交。
       - name: 检出 Moodflow
         uses: actions/checkout@v7
         with:
@@ -95,36 +91,21 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: young8290/wind-installer
-          ref: 0b01471fe75bb520f34c51d28d12cf6e5f127ef9
+          ref: c7d0d0cd50c036f2405e3fb457e9863d1300e87e
           path: moodflow-installer
       - name: 检出 moodflow-portable
         uses: actions/checkout@v7
         with:
-          repository: huanfeng/wind-portable
+          repository: young8290/moodflow-portable
+          ref: 28f9600c20bfc943cd46102856082fafc18653c5
           path: moodflow-portable
 
-      # 设置程序仍是私有仓:配了 PAT 才检出,失败即中止(不允许官方发版悄悄少个设置程序);
-      # 没配则整步跳过,Build-Setting 会因 ../moodflow-setting 不存在而自行跳过。
-      #
-      # moodflow-ui-rust 同组门控:它只被 moodflow-setting 以 path 依赖引用
-      # (moodflowui = { path = "../moodflow-ui-rust" });moodflow-installer / moodflow-portable 依赖的是
-      # crates.io 上发布的 moodflowui,不看本地仓 —— 故不检出 moodflow-setting 时拉它纯属白拉。
-      - name: 检出 moodflow-ui-rust (moodflow-setting 的 path 依赖)
-        if: env.HAS_SETTING_TOKEN == 'true'
+      - name: 检出 moodflow-setting
         uses: actions/checkout@v7
         with:
-          repository: huanfeng/wind-ui-rust
-          path: moodflow-ui-rust
-      - name: 检出 moodflow-setting (私有仓,需 MOODFLOW_REPOS_TOKEN)
-        if: env.HAS_SETTING_TOKEN == 'true'
-        uses: actions/checkout@v7
-        with:
-          repository: huanfeng/wind-setting
+          repository: young8290/moodflow-setting
+          ref: c6e7682ee2f1c725cf7291f982bea83d4d6e410b
           path: moodflow-setting
-          token: ${{ secrets.MOODFLOW_REPOS_TOKEN }}
-      - name: 提示跳过设置程序
-        if: env.HAS_SETTING_TOKEN != 'true'
-        run: echo "::warning::未配置 secrets.MOODFLOW_REPOS_TOKEN,跳过私有仓 moodflow-setting(及其 path 依赖 moodflow-ui-rust);本次产物不含设置程序 wind_setting.exe。"
 
       # windows-2022 镜像自带 VS2022(含 C++ 工具链)+ CMake + Rust(stable-msvc),
       # 故不再需要 clang/lld/xwin。仍显式钉 Rust stable 以稳定缓存键与工具链版本。
@@ -132,15 +113,16 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          # workspaces 是单一多行输入,没法条件性增删某一行;留空行的行为未经验证
-          # (很可能被解析成仓库根),故 moodflow-setting / moodflow-ui-rust 缺席时改成重复列一次
-          # 主仓工作区 —— 重复项对缓存键无副作用,比赌空行的解析行为稳。
           workspaces: |
             Moodflow/moodflow_input
+            Moodflow
             moodflow-installer
             moodflow-portable
-            ${{ env.HAS_SETTING_TOKEN == 'true' && 'moodflow-ui-rust' || 'Moodflow/moodflow_input' }}
-            ${{ env.HAS_SETTING_TOKEN == 'true' && 'moodflow-setting' || 'Moodflow/moodflow_input' }}
+            moodflow-setting
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: Moodflow/moodflow_hub/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: Moodflow/moodflow_hub/pnpm-lock.yaml }
 
       - name: 写入 docs/VERSION
         shell: bash
@@ -174,6 +156,14 @@ jobs:
         shell: pwsh
         working-directory: Moodflow
         run: .\scripts\dev.ps1 stage
+
+      - name: 核对完整 Windows 分发资产
+        shell: pwsh
+        working-directory: Moodflow
+        run: |
+          ./scripts/moodflow/verify-windows-distribution.ps1 -Dist dist -Payload build -Version $env:BUILD_VERSION
+          & ../moodflow-installer/target/release/moodflow-packer.exe verify --file "dist/Moodflow-Setup-$env:BUILD_VERSION.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Installer archive integrity failed.' }
 
       - name: 上传 Windows 产物
         uses: actions/upload-artifact@v7
