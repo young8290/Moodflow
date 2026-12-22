@@ -14,8 +14,8 @@
 | 资料库与文献 | Markdown 未知字段保留、笔记和资源、全文搜索、revision、CSL JSON／BibTeX、七种引用格式、明确同意后的 Crossref DOI 查询 | 原生保存重载、Markdown 与 BibTeX 导入导出、revision 冲突通过；10,000 文件搜索指标及公开 DOI 冒烟通过；系统文件选择待验 |
 | 离线词典 | CC-CEDICT 125,394 条、繁简中英文反查、缺词提示、有界查询、明确暂存 Buffer | 完整包 Windows CI 返回 China；索引、源哈希、署名和 CC BY-SA 4.0 随包验证 |
 | 密码库 | Argon2id／XChaCha20-Poly1305／DPAPI、自动锁定、限时显露、TOTP、敏感剪贴板、独立新密钥加密备份 | 完整包 Windows CI 创建／保存／锁定／解锁通过；密码和备份协议、18 组 TOTP、隔离系统剪贴板测试通过；E 安全评审与新用户恢复待验 |
-| 捕获 | WGC／DXGI、区域／延时／滚动、标注、钉图、OCR／二维码、H.264／GIF、可选系统声音回环 | 隔离 Windows 合成窗口 WGC、OCR、H.264 通过；真实包入口通过；多屏 DPI、声音、RDP、锁屏睡眠待验 |
-| 工作区 | AI 聊天、本地备注、只写外部收件、只写 MCP 接口、DPAPI、ConPTY 与 Job 限制、OSC52 拒收 | 原生真实包备注保存通过；网关、会话与权限回归通过；第三方 MCP 客户端和终端桌面往返待验 |
+| 捕获 | WGC／DXGI、区域／延时／滚动、标注、钉图、OCR／二维码、H.264／GIF、可选系统声音回环 | 发布包 WGC 截图、PNG 导出、OCR 通过，隔离窗口 H.264 通过；多屏 DPI、声音、RDP、锁屏睡眠待验 |
+| 工作区 | AI 聊天、本地备注、只写外部收件、只写 MCP 接口、DPAPI、ConPTY 与 Job 限制、OSC52 拒收 | 发布包本地备注、PowerShell 运行及切页继续、MCP HTTP 只写收件通过；第三方 MCP 客户端及在线模型待验 |
 | 同步 | 文件夹／HTTPS WebDAV、强 ETag 与 CAS、端到端加密、冲突副本、删除标记；独立加密密码备份每次另选 | 协议、恢复与界面回归通过；真实包入口通过；两台独立设备与自选账号待验 |
 | 文字与公式 | 生成、改写、问答、翻译、作诗、图片提示词、LaTeX、文献来源；精确模型、逐次同意、撤销、隐私和危机闸门 | 真实包离线公式与默认不联网通过；网关、图片规整及来源校验通过；收费模型与实际图片流程待验 |
 | 插件与社区 | Ed25519 签名目录、明确公钥、能力确认、到期／回退／撤回保护、离线重启限制、系统浏览器社区入口 | 回归通过；公开索引仓已建立，正式市场公钥及插件上架、E 信任策略评审待完成 |
@@ -25,9 +25,18 @@
 
 ## Windows 公开测试版
 
-[0.124.1-beta.3](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.3) 已发布，源码 `2e3da19bf407caba49025717d650c509e79a9cc2`。终端空闲状态提示以及 Windows Hub 多进程冷启动竞态已修复。初次候选 [51007771891](https://github.com/young8290/Moodflow/actions/runs/51007771891) 捕获到两个 Hub 同时初始化。重建后的 [51012575718](https://github.com/young8290/Moodflow/actions/runs/51012575718) 通过四路冷启动唯一实例、后台唤起、十五项运行验收、六阶段安装卸载、从 beta.2 保留用户资料升级及三类真实 TSF 宿主。[便携运行验收](https://github.com/young8290/Moodflow/actions/runs/51016815135) 通过注册、设置、停止注销及保留数据重启。无认证公网下载的字节与验证通过的产物一致。
+[0.124.1-beta.4](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.4) 已发布，源码 `66bbdc3a7d524e3720dc59a0507b6bf961dd9fdd`。Buffer 浮窗可直达资料库、离线词典、文字与公式。截图兼容修复按运行环境探测可选 WGC 属性。早期实包在隔离 Windows 上出现窗口捕获失败，修复后 [51027506746](https://github.com/young8290/Moodflow/actions/runs/51027506746) 通过实际截图、PNG 导出与离线 OCR，十七项界面与原生验收均通过。六阶段安装卸载、从 beta.3 原地升级保留资料、三类真实 TSF 宿主及 [便携运行](https://github.com/young8290/Moodflow/actions/runs/51033504649) 同时通过。可选属性的系统版本要求见 [Microsoft WGC 文档](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.graphicscapturesession.includesecondarywindows?view=winrt-26100)。
 
 | 最新公开发行资产 | 字节 | SHA-256 |
+|---|---|---|
+| `Moodflow-Setup-0.124.1-beta.4.exe` | 49,614,891 | `9d6ae4ddf83dea1e98f17f3c760c065fbf91abbfa30f3d7aeb70fb392ef37861` |
+| `Moodflow-Portable-0.124.1-beta.4.zip` | 58,026,866 | `b627a84cd02c1b87517800bb204e9ace16d0ae6a23f214c8641e332c8bfb87ed` |
+
+签名前中转包、原始验收记录和已复核 SHA-256 的公网下载保存在 `dist/public-0.124.1-beta.4-51027506746/`。主仓 [输入法 CI](https://github.com/young8290/Moodflow/actions/runs/51027507960) 与 [Hub CI](https://github.com/young8290/Moodflow/actions/runs/51027507797) 均通过。
+
+[0.124.1-beta.3](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.3) 已发布，源码 `2e3da19bf407caba49025717d650c509e79a9cc2`。终端空闲状态提示以及 Windows Hub 多进程冷启动竞态已修复。初次候选 [51007771891](https://github.com/young8290/Moodflow/actions/runs/51007771891) 捕获到两个 Hub 同时初始化。重建后的 [51012575718](https://github.com/young8290/Moodflow/actions/runs/51012575718) 通过四路冷启动唯一实例、后台唤起、十五项运行验收、六阶段安装卸载、从 beta.2 保留用户资料升级及三类真实 TSF 宿主。[便携运行验收](https://github.com/young8290/Moodflow/actions/runs/51016815135) 通过注册、设置、停止注销及保留数据重启。无认证公网下载的字节与验证通过的产物一致。
+
+| 公开发行资产 | 字节 | SHA-256 |
 |---|---|---|
 | `Moodflow-Setup-0.124.1-beta.3.exe` | 49,612,439 | `c47c3fb4d02f7f596f68d5aa0aa598122fd2f82eb925aaa90c6d906b3f4b0235` |
 | `Moodflow-Portable-0.124.1-beta.3.zip` | 58,024,884 | `068457fdf62e89dadf309ca977c28ed6ab92f1e5153a7712ab6cb0f917590f8e` |
@@ -92,7 +101,7 @@
 
 | 组件 | 固定来源与审阅入口 |
 |---|---|
-| 主仓 | [Windows PR #109](https://github.com/young8290/Moodflow/pull/109) 已合并；beta.3 固定 `2e3da19bf407caba49025717d650c509e79a9cc2` |
+| 主仓 | [Windows PR #109](https://github.com/young8290/Moodflow/pull/109) 已合并；beta.4 固定 `66bbdc3a7d524e3720dc59a0507b6bf961dd9fdd` |
 | 设置程序 | `1c95a0af6d931e31803e6b83daa230d89d6f2e5f`，通信修复、beta 更新发现及限流回退；GPL-3.0 来源和图标许可保留 |
 | 便携启动器 | `28f9600c20bfc943cd46102856082fafc18653c5`，[#1](https://github.com/young8290/moodflow-portable/pull/1) 已由维护者合并；MIT 许可保留 |
 | 安装器 | `c7d0d0cd50c036f2405e3fb457e9863d1300e87e`，[#2](https://github.com/young8290/wind-installer/pull/2) 已合并；产品身份由清单定义 |

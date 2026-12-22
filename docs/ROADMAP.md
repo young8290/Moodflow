@@ -11,9 +11,9 @@
 - **Moodflow 陪伴（Hub）**：产品书 V1.0 的 P0 / P1 功能大多已实现，多项未经真机与真实 AI 接口验收（见各角色交接文档）。
 - **XSIME 吸收（ADR 0056）**：Windows 一期已接入完整公开测试包，真实 TSF 宿主及输入核心验收通过；部分第三方软件与物理键盘场景待补验。
 - **Android（ADR 0056）**：骨架与词库打包在 `main`；键盘与设置换成 XSIME 界面在 PR #100（CI 全绿、未合入、**未真机验证**）。
-- **XSIME 吸收二期（ADR 0057）**：Windows 工作区、Capsule 资料库与捕获、密码库、同步、LaTeX、文献引用、AI 与翻译、插件市场页已进入免费未签名 [Windows 0.124.1-beta.3](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.3)。具体交付与未验收项目见 [Windows 交付清单](design/xsime-windows-delivery.md)。Android 延后。
+- **XSIME 吸收二期（ADR 0057）**：Windows 工作区、Capsule 资料库与捕获、密码库、同步、LaTeX、文献引用、AI 与翻译、插件市场页已进入免费未签名 [Windows 0.124.1-beta.4](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.4)。具体交付与未验收项目见 [Windows 交付清单](design/xsime-windows-delivery.md)。Android 延后。
 - **插件（ADR 0054）**：沙箱、注册表、签名市场客户端、Windows 插件管理页已接入，公开 [moodflow-plugins](https://github.com/young8290/moodflow-plugins) 索引仓库的初始审核 CI 已通过，正式签名密钥与插件上架待配置。
-- **发布状态**：安装、卸载、跨版本原地升级、便携启动/重启与 ZIP 更新、十五项原生 Hub 功能和三类真实 TSF 宿主验收已通过。仍需真实多屏与不同设备、第三方应用、实际 AI 及存储账户的验收，以及可信代码签名证书和安全评审。
+- **发布状态**：安装、卸载、跨版本原地升级、便携启动/重启与 ZIP 更新、十七项原生 Hub 功能和三类真实 TSF 宿主验收已通过。仍需真实多屏与不同设备、第三方应用、实际 AI 及存储账户的验收，以及可信代码签名证书和安全评审。
 
 ## 2. 仓库规模（2026-10-18）
 

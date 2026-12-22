@@ -62,3 +62,5 @@ beta.2 实际公网 ZIP 的扩展验收 [51007383808](https://github.com/young82
 真实设置程序的 [公网更新检查](https://github.com/young8290/Moodflow/actions/runs/51021352190) 确认 beta.2 发现 beta.3，beta.3 显示已是最新。使用两个公网 ZIP 的 [便携启动器升级](https://github.com/young8290/Moodflow/actions/runs/51021359341) 通过实际文件选择与确认，七个组件替换完成，核心正常启动，userdata 和 localdata 均保留。两份摘要已附在 beta.3 发布页。
 
 公网 beta.3 ZIP 的 [十六项扩展验收](https://github.com/young8290/Moodflow/actions/runs/51022048278) 验证了本机 MCP HTTP 收件。无凭据及带浏览器来源的请求被拒，认证客户端只看到五个写入工具，推送回执不含消息正文，读取请求被拒。正文可在本机收件会话查看，推送前后 Buffer 内容相同。摘要见发布附件 `public-extended-acceptance.json`。
+
+[0.124.1-beta.4](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.4) [完整候选](https://github.com/young8290/Moodflow/actions/runs/51027506746) 通过六阶段安装与卸载、从 beta.3 原地升级、三类真实 TSF 宿主与十七项界面及原生调用，其中包括合成窗口截图、PNG 导出、离线 OCR 和 MFP 导航打开三个 Buffer 工具页面。独立 [便携运行](https://github.com/young8290/Moodflow/actions/runs/51033504649) 通过。公网包实际 [重复十五项核心功能及截图、MCP](https://github.com/young8290/Moodflow/actions/runs/51035283369)、[设置端更新检查](https://github.com/young8290/Moodflow/actions/runs/51035270587)、[便携启动器原地升级](https://github.com/young8290/Moodflow/actions/runs/51035276171) 全部通过。三份公网复验摘要已附在发布页。
