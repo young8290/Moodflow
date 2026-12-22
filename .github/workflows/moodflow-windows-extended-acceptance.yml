@@ -28,6 +28,7 @@ jobs:
         env:
           MF_ACCEPTANCE_MCP: '1'
           MF_ACCEPTANCE_CAPTURE: '1'
+          MF_ACCEPTANCE_CAPTURE_MEDIA: '1'
           MF_ACCEPTANCE_INPUT_TOOLS: '1'
         run: ./scripts/moodflow/ci-hub-smoke.ps1 -Payload build -Extended
       - name: 两套独立 Windows 资料的同步与恢复

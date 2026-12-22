@@ -214,7 +214,7 @@ async function verifyDashboard() {
   const windows = await discovery.json()
   assert(!windows.some((item) => /\/(widget|cards)\//.test(item.url ?? '')), 'Background wake opened floating windows during onboarding')
   await passed('background-wake-keeps-onboarding')
-  if (extendedFixture) await verifyExtendedTools({ fixture: extendedFixture, evaluate, page, passed, click, wait })
+  if (extendedFixture) await verifyExtendedTools({ fixture: extendedFixture, evaluate, page, passed, click, wait, command })
   if (mfpPortText) {
     assert(mfpClient && !mfpClient.destroyed,'Packaged Hub did not connect to the MFP fixture')
     await page(0,'.d-head')

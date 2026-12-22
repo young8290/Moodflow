@@ -6,6 +6,7 @@ import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
+import { qrRows, verifyCaptureMedia } from './ci-hub-capture-media.mjs'
 
 const execFileAsync = promisify(execFile)
 
@@ -15,7 +16,7 @@ export function nativeRequests(evaluate) {
   }
 }
 
-export async function verifyExtendedTools({ fixture, evaluate, page, passed, click, wait }) {
+export async function verifyExtendedTools({ fixture, evaluate, page, passed, click, wait, command }) {
   assert(path.isAbsolute(fixture))
   const testDir = path.join(fixture, 'extended')
   await mkdir(testDir)
@@ -80,13 +81,33 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed, cli
     await page(11,'.capture')
     const capture = (method,payload) => call('capture_request',method,payload)
     const title=`Moodflow capture fixture ${randomUUID()}`
+    const media = process.env.MF_ACCEPTANCE_CAPTURE_MEDIA === '1'
+    const qrDrawing = media ? `
+$bitmap=[Drawing.Bitmap]::new(164,164)
+$graphics=[Drawing.Graphics]::FromImage($bitmap)
+$graphics.Clear([Drawing.Color]::White)
+$rows='${qrRows.join(' ')}'.Split(' ')
+for ($y=0; $y -lt $rows.Count; $y++) {
+    for ($x=0; $x -lt $rows[$y].Length; $x++) {
+        if ($rows[$y][$x] -eq '1') { $graphics.FillRectangle([Drawing.Brushes]::Black,($x+4)*5,($y+4)*5,5,5) }
+    }
+}
+$graphics.Dispose()
+$qr=[Windows.Forms.PictureBox]::new()
+$qr.SetBounds(238,174,164,164)
+$qr.Image=$bitmap
+$form.Controls.Add($qr)
+$qr.BringToFront()
+$label.Dock=[Windows.Forms.DockStyle]::None
+$label.SetBounds(0,46,640,110)
+` : ''
     const script=`$ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $form=[Windows.Forms.Form]::new()
 $form.Text='${title}'
-$form.ClientSize=[Drawing.Size]::new(640,240)
+$form.ClientSize=[Drawing.Size]::new(640,${media ? 350 : 240})
 $form.ShowInTaskbar=$true
 $form.TopMost=$true
 $form.Add_Shown({ [Console]::WriteLine("READY " + $form.Handle.ToInt64()) })
@@ -97,6 +118,7 @@ $label.TextAlign=[Drawing.ContentAlignment]::MiddleCenter
 $label.Dock=[Windows.Forms.DockStyle]::Fill
 $form.BackColor=[Drawing.Color]::White
 $form.Controls.Add($label)
+${qrDrawing}
 $swatch=[Windows.Forms.Panel]::new()
 $swatch.SetBounds(12,12,25,25)
 $form.Controls.Add($swatch)
@@ -158,6 +180,9 @@ $form.ShowDialog() | Out-Null
       const recognized=await capture('ocr',{id:asset.id})
       assert(/MOODFLOW\s*12345/i.test(recognized.text),'Native OCR did not recognize the synthetic text')
       await passed('capture-packaged-window-screenshot-export-and-ocr')
+      if (media) {
+        await verifyCaptureMedia({ capture, native, target, testDir, evaluate, passed, click, wait, command, asset })
+      }
     } finally {
       child.kill()
       await closed
