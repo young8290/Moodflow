@@ -32,7 +32,7 @@
 | `Moodflow-Setup-0.124.1-beta.2.exe` | 49,613,162 | `d1e06218909ffc734697c88b6797ea4d895b4110aad3ddccb3c74829507438e6` |
 | `Moodflow-Portable-0.124.1-beta.2.zip` | 58,020,620 | `fc0e5a6a2f55fac1533a7fdc071e2d5987a26b50ca1b7e00ac336c8f151f7ce5` |
 
-两个资产的 GitHub 上传摘要及公网重新下载结果均匹配；原始报告和中转包位于 `dist/public-0.124.1-beta.2-50958590037/`。公开插件目录 [moodflow-plugins](https://github.com/young8290/moodflow-plugins) 已建立，初始审核流程 [50959359615](https://github.com/young8290/moodflow-plugins/actions/runs/50959359615) 通过，正式市场签名密钥及首批插件待配置。
+两个资产的 GitHub 上传摘要及公网重新下载结果均匹配；原始报告和中转包位于 `dist/public-0.124.1-beta.2-50958590037/`。实际便携启动器 ZIP 升级 [50964633926](https://github.com/young8290/Moodflow/actions/runs/50964633926) 使用两个公网 ZIP 完成 UI 文件选择与确认，全部组件替换，升级后核心启动，userdata/localdata 保留。公开插件目录 [moodflow-plugins](https://github.com/young8290/moodflow-plugins) 已建立，初始审核流程 [50959359615](https://github.com/young8290/moodflow-plugins/actions/runs/50959359615) 通过，正式市场签名密钥及首批插件待配置。
 
 [0.124.1-beta.1](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.1) 已公开发布。源码固定为 `4328cdb9eb82bf21b8be8fdce4ae51bea4b5546d`。构建及安装、界面、三类 TSF 宿主验收见 [50518432636](https://github.com/young8290/Moodflow/actions/runs/50518432636)，实际便携启动/停止/重启验收见 [50522015165](https://github.com/young8290/Moodflow/actions/runs/50522015165)。GitHub 上传摘要和发布后未认证的公网下载均与实测产物一致。
 
