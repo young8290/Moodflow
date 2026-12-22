@@ -266,7 +266,7 @@ fn coordinator_events_reach_hub() {
         (6, OpenTarget::AiTools),
     ] {
         coord.debug_run_menu_cmd(MenuCmd::MoodflowOpen(index));
-        match hub.recv_until(|event| matches!(event, Up::Open { .. })).0 {
+        match hub.until(|event| matches!(event, Up::Open { .. })).0 {
             Up::Open { target, .. } => assert_eq!(target, destination),
             other => panic!("{other:?}"),
         }
