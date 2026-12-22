@@ -79,6 +79,7 @@ if ($requireUpgrade) {
     $receipt.upgradeRun = $UpgradeRunId
 }
 $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $dist 'acceptance.json') -Encoding utf8
+$upgradeNotes = if ($requireUpgrade) { "`n- 本版补充 GitHub 公共更新源限流时的发行订阅回退；已通过从 $($upgrade.previousVersion) 原地升级并保留用户资料的验收。" } else { '' }
 $notes = @"
 <!-- user-facing:start -->
 Moodflow Windows $Version 公开测试版
@@ -89,7 +90,7 @@ Moodflow Windows $Version 公开测试版
 - 便携版：解压 Moodflow-Portable-$Version.zip 到独立目录，运行 wind_portable.exe；需具备 WebView2，注册输入法可能请求管理员权限。
 - 默认卸载保留用户资料。完整性校验使用同名 .sha256 文件。
 - 当前公开测试版尚未配备商业代码签名证书，Windows 可能显示未知发布者。请使用本项目发布页提供的正版文件。
-- AI 联网、加密同步需用户自行配置服务。正式市场源、多屏及部分第三方应用仍在进一步验收。请勿将测试版作为重要资料的唯一副本。
+- AI 联网、加密同步需用户自行配置服务。正式市场源、多屏及部分第三方应用仍在进一步验收。请勿将测试版作为重要资料的唯一副本。$upgradeNotes
 <!-- user-facing:end -->
 
 自动验证：六阶段安装卸载、十项打包界面、普通/AppContainer/LPAC 三类真实 TSF 宿主、双架构 COM 权限、便携文件完整性和便携启动、停止、重启均已通过。
