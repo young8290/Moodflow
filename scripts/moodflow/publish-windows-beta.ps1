@@ -1,7 +1,7 @@
 # Publish a verified public beta built by Moodflow Package on main.
 # This script runs after all system-acceptance jobs succeed. It creates a draft,
 # verifies uploaded asset digests against local bytes, then publishes it.
-param([Parameter(Mandatory)][long]$RunId,[Parameter(Mandatory)][long]$PortableRunId,[Parameter(Mandatory)][string]$Version)
+param([Parameter(Mandatory)][long]$RunId,[Parameter(Mandatory)][long]$PortableRunId,[Parameter(Mandatory)][string]$Version,[long]$UpgradeRunId)
 $ErrorActionPreference = 'Stop'
 $repo = 'young8290/Moodflow'
 if ($Version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.[1-9][0-9]*$') { throw 'Expected a numbered beta version.' }
@@ -14,13 +14,21 @@ function Invoke-Gh([string[]]$Arguments) {
 function Get-Json([string[]]$Arguments) { return (Invoke-Gh $Arguments | Out-String | ConvertFrom-Json) }
 $run = Get-Json @('api',"repos/$repo/actions/runs/$RunId")
 if ($run.name -cne 'Moodflow Package' -or $run.event -cne 'workflow_dispatch' -or $run.head_branch -cne 'main' -or
-    $run.head_repository.full_name -cne $repo -or $run.conclusion -cne 'success' -or $run.head_sha -notmatch '^[0-9a-f]{40}$') { throw 'Expected a successful main-branch Windows candidate run.' }
+    $run.head_repository.full_name -cne $repo -or $run.status -cne 'completed' -or $run.head_sha -notmatch '^[0-9a-f]{40}$') { throw 'Expected a completed main-branch Windows candidate run.' }
 $jobs = Get-Json @('api',"repos/$repo/actions/runs/$RunId/jobs?per_page=100")
 foreach ($name in @('Windows 安装包','Windows 安装与卸载验收','Windows 完整包界面与原生调用验收','Windows 真实 TSF 与权限隔离验收')) {
     if (@($jobs.jobs | Where-Object { $_.name -ceq $name -and $_.conclusion -ceq 'success' }).Count -ne 1) { throw "Missing successful acceptance job: $name" }
 }
 $requireUpgrade = $Version -ne '0.124.1-beta.1'
-if ($requireUpgrade -and @($jobs.jobs | Where-Object { $_.name -ceq 'Windows 跨版本升级验收' -and $_.conclusion -ceq 'success' }).Count -ne 1) { throw 'Cross-version upgrade acceptance is required.' }
+if ($UpgradeRunId) {
+    $upgradeRun = Get-Json @('api',"repos/$repo/actions/runs/$UpgradeRunId")
+    if (-not $requireUpgrade -or $upgradeRun.name -cne 'Windows Upgrade Acceptance' -or $upgradeRun.head_repository.full_name -cne $repo -or $upgradeRun.head_branch -cne 'main' -or $upgradeRun.conclusion -cne 'success') { throw 'Expected a successful independent cross-version upgrade acceptance.' }
+    if (@($jobs.jobs | Where-Object { $_.conclusion -notin @('success','skipped') -and $_.name -cne 'Windows 跨版本升级验收' }).Count) { throw 'Unresolved candidate acceptance failure.' }
+} else {
+    if ($run.conclusion -cne 'success') { throw 'The candidate run failed.' }
+    if ($requireUpgrade -and @($jobs.jobs | Where-Object { $_.name -ceq 'Windows 跨版本升级验收' -and $_.conclusion -ceq 'success' }).Count -ne 1) { throw 'Cross-version upgrade acceptance is required.' }
+    $UpgradeRunId = $RunId
+}
 $portableRun = Get-Json @('api',"repos/$repo/actions/runs/$PortableRunId")
 if ($portableRun.name -cne 'Windows Portable Acceptance' -or $portableRun.head_repository.full_name -cne $repo -or $portableRun.head_branch -cne 'main' -or $portableRun.conclusion -cne 'success') { throw 'Successful portable acceptance is required.' }
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
@@ -31,7 +39,7 @@ foreach ($artifact in @('Moodflow-Setup','Moodflow-Install-Smoke','Moodflow-Hub-
     Invoke-Gh @('run','download',"$RunId",'-R',$repo,'-n',$artifact,'-D',(Join-Path $work $artifact)) | Out-Host
 }
 if ($requireUpgrade) {
-    Invoke-Gh @('run','download',"$RunId",'-R',$repo,'-n','Moodflow-Upgrade-Smoke','-D',(Join-Path $work 'Moodflow-Upgrade-Smoke')) | Out-Host
+    Invoke-Gh @('run','download',"$UpgradeRunId",'-R',$repo,'-n','Moodflow-Upgrade-Smoke','-D',(Join-Path $work 'Moodflow-Upgrade-Smoke')) | Out-Host
 }
 Invoke-Gh @('run','download',"$PortableRunId",'-R',$repo,'-n','Moodflow-Portable-Smoke','-D',(Join-Path $work 'Moodflow-Portable-Smoke')) | Out-Host
 $dist = Join-Path $work 'Moodflow-Setup'
@@ -68,6 +76,7 @@ if ($requireUpgrade) {
     $upgrade = Get-Content -LiteralPath (Join-Path $work 'Moodflow-Upgrade-Smoke/windows-upgrade.json') -Raw | ConvertFrom-Json
     if ($upgrade.failure -or $upgrade.version -cne $Version -or $upgrade.setupSha256 -cne $distribution.setup.sha256 -or @($upgrade.checks).Count -ne 4) { throw 'Cross-version upgrade receipt does not match this candidate.' }
     $receipt.upgrade = $upgrade
+    $receipt.upgradeRun = $UpgradeRunId
 }
 $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $dist 'acceptance.json') -Encoding utf8
 $notes = @"

@@ -18,13 +18,37 @@ $oldSetup = Join-Path $root "Moodflow-Setup-$previousVersion.exe"
 $local = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Moodflow'
 $profile = Join-Path $local 'datadir.conf'
 $failure = $null
+$finishWarning = $null
 $checks = [Collections.Generic.List[string]]::new()
 $components = @('moodflow_core.exe','moodflow_hub.exe','wind_setting.exe','wind_portable.exe','moodflow_tsf.dll','moodflow_tsf_x86.dll','moodflow-capture.exe')
 
 function Invoke-Setup([string]$Path,[string[]]$Arguments) {
-    $process = Start-Process -FilePath $Path -ArgumentList $Arguments -PassThru -WindowStyle Hidden
+    $quiet = $Arguments -contains '--quiet'
+    $process = if ($quiet) {
+        Start-Process -FilePath $Path -ArgumentList $Arguments -PassThru
+    } else {
+        Start-Process -FilePath $Path -ArgumentList $Arguments -PassThru -WindowStyle Hidden
+    }
     try {
-        if (-not $process.WaitForExit(120000)) { $process.Kill(); throw 'Installer failed to finish.' }
+        if (-not $process.WaitForExit(120000)) {
+            $log = Join-Path $env:TEMP 'Moodflow-install.log'
+            if ($quiet -and (Test-Path -LiteralPath $log)) {
+                $lines = @(Get-Content -LiteralPath $log)
+                $start = $lines.Count - 1
+                while ($start -ge 0 -and $lines[$start] -notmatch '=== 安装开始 ===') { $start-- }
+                if ($start -ge 0) {
+                    $tail = $lines[$start..($lines.Count-1)]
+                    # The documented quiet wizard deliberately stays open after
+                    # success if cleanup requires a reboot or a runtime is missing.
+                    if (($tail -match '=== 安装完成（有文件待重启后清理）===') -and -not ($tail -match '仍缺少运行环境|=== 安装失败')) {
+                        $script:finishWarning = 'reboot-required'
+                        $process.Refresh()
+                        if ($process.MainWindowHandle -eq [IntPtr]::Zero -or -not $process.CloseMainWindow() -or -not $process.WaitForExit(10000)) { throw 'Completed reboot prompt could not close normally.' }
+                    }
+                }
+            }
+            if (-not $process.HasExited) { $process.Kill(); throw 'Installer failed to finish.' }
+        }
         if ($process.ExitCode -ne 0) { throw "Installer returned $($process.ExitCode)." }
     } finally { $process.Dispose() }
 }
@@ -82,5 +106,9 @@ try {
     $checks.Add('uninstall-after-upgrade-preserves-data')
 } catch { $failure=$_.Exception.Message; throw } finally {
     Stop-Owned
-    @{previousVersion=$previousVersion;previousSha256=$previousHash;version=$candidate.version;setupSha256=$candidate.setup.sha256;checks=@($checks);failure=$failure} | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $distPath 'windows-upgrade.json') -Encoding utf8
+    foreach ($name in @('Moodflow-install.log','Moodflow-uninstall.log','moodflow_installer_args.log')) {
+        $log = Join-Path $env:TEMP $name
+        if (Test-Path -LiteralPath $log) { Copy-Item -LiteralPath $log -Destination $distPath }
+    }
+    @{previousVersion=$previousVersion;previousSha256=$previousHash;version=$candidate.version;setupSha256=$candidate.setup.sha256;checks=@($checks);finishWarning=$finishWarning;failure=$failure} | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $distPath 'windows-upgrade.json') -Encoding utf8
 }
