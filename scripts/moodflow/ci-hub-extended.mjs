@@ -59,10 +59,20 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed }) {
   await workspace('terminal_start',{id:session.id,directory:testDir,cols:80,rows:24})
   try {
     // The command itself does not contain the contiguous proof text; only its output does.
-    const text = "Write-Output ('Moodflow' + 'ExtendedConPTY' + '123')\r"
-    await workspace('terminal_input',{id:session.id,data:Buffer.from(text).toString('base64')})
     let after=0, output=''
-    const deadline=Date.now()+15000
+    const promptDeadline=Date.now()+15000
+    while (Date.now()<promptDeadline) {
+      const poll=await workspace('terminal_read',{id:session.id,after})
+      after=poll.after
+      assert(poll.running,'Terminal exited during startup')
+      output += Buffer.from(poll.data,'base64').toString('utf8')
+      if(output.includes('PS '))break
+      await new Promise(resolve=>setTimeout(resolve,150))
+    }
+    console.log('Synthetic terminal startup output:',JSON.stringify(output.slice(-300)))
+    const text = "Write-Output ('Moodflow' + 'ExtendedConPTY' + '123')\r\n"
+    await workspace('terminal_input',{id:session.id,data:Buffer.from(text).toString('base64')})
+    const deadline=Date.now()+25000
     while (Date.now()<deadline) {
       const poll=await workspace('terminal_read',{id:session.id,after})
       after=poll.after
@@ -71,7 +81,7 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed }) {
       if(output.includes('MoodflowExtendedConPTY123'))break
       await new Promise(resolve=>setTimeout(resolve,150))
     }
-    assert(output.includes('MoodflowExtendedConPTY123'),'Terminal command output missing')
+    assert(output.includes('MoodflowExtendedConPTY123'),`Terminal command output missing: ${JSON.stringify(output.slice(-600))}`)
     await page(7,'.library')
     await page(12,'.workspace')
     assert((await workspace('terminal_read',{id:session.id,after})).running)
