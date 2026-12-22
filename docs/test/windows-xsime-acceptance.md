@@ -60,3 +60,5 @@ beta.2 实际公网 ZIP 的扩展验收 [51007383808](https://github.com/young82
 [0.124.1-beta.3](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.3) 的 [完整发布验收](https://github.com/young8290/Moodflow/actions/runs/51012575718) 包含从 beta.2 原地升级保留资料、六阶段安装卸载、三类 TSF 与十五项原生运行。四个 Hub 进程同时冷启动收敛为一个，后台重复唤起返回成功。真实 [便携启动、停止、重启](https://github.com/young8290/Moodflow/actions/runs/51016815135) 通过。本机签名前中转与原始记录目录见 [交付清单](../design/xsime-windows-delivery.md)。
 
 真实设置程序的 [公网更新检查](https://github.com/young8290/Moodflow/actions/runs/51021352190) 确认 beta.2 发现 beta.3，beta.3 显示已是最新。使用两个公网 ZIP 的 [便携启动器升级](https://github.com/young8290/Moodflow/actions/runs/51021359341) 通过实际文件选择与确认，七个组件替换完成，核心正常启动，userdata 和 localdata 均保留。两份摘要已附在 beta.3 发布页。
+
+公网 beta.3 ZIP 的 [十六项扩展验收](https://github.com/young8290/Moodflow/actions/runs/51022048278) 验证了本机 MCP HTTP 收件。无凭据及带浏览器来源的请求被拒，认证客户端只看到五个写入工具，推送回执不含消息正文，读取请求被拒。正文可在本机收件会话查看，推送前后 Buffer 内容相同。摘要见发布附件 `public-extended-acceptance.json`。

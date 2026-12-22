@@ -6,7 +6,7 @@
 //!   用来结束组字——候选窗、组字区照常收尾，文档里什么都没写进去。
 //! - `keys.buffer_send`（出厂 Ctrl+Shift+Enter）：短按发送一块，长按发送冻结队列。有组字时只
 //!   确认组字，这次按键不顺带发送（契约 7）。
-//! - 右键浮窗：发送、删除最后一块、清空、关闭。
+//! - 右键浮窗：发送、删除最后一块、清空、打开 Hub 工具、关闭。
 //!
 //! # 授权与目标
 //!
@@ -736,6 +736,12 @@ impl Coordinator {
                 true,
                 false,
             ));
+        }
+        if crate::moodflow::buffer_tools_available() {
+            items.push(M::separator());
+            items.extend(crate::moodflow::BUFFER_TOOLS.map(|(label, index)| {
+                M::leaf(label, cmd(MenuCmd::MoodflowOpen(index)), true, false)
+            }));
         }
         items.push(M::separator());
         let config = self.rt().config.input.buffer.clone();

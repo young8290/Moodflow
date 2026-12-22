@@ -260,6 +260,17 @@ fn coordinator_events_reach_hub() {
         Up::Open { target, .. } => assert_eq!(target, OpenTarget::Dashboard),
         other => panic!("{other:?}"),
     }
+    for (index, destination) in [
+        (4, OpenTarget::Library),
+        (5, OpenTarget::Translation),
+        (6, OpenTarget::AiTools),
+    ] {
+        coord.debug_run_menu_cmd(MenuCmd::MoodflowOpen(index));
+        match hub.recv_until(|event| matches!(event, Up::Open { .. })).0 {
+            Up::Open { target, .. } => assert_eq!(target, destination),
+            other => panic!("{other:?}"),
+        }
+    }
 
     // 工具栏天气按钮（FR-ENT-02）：多云 + 小圆点；“未知”保持上一状态
     let cell = |weather, dot, dim| Some(MoodflowCell { weather, dot, dim });

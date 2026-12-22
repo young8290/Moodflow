@@ -170,7 +170,7 @@
         "t": { "const": "open" },
         "ts": { "$ref": "#/$defs/ts" },
         "seq": { "$ref": "#/$defs/seq" },
-        "target": { "type": "string", "enum": ["chat", "dashboard", "schedule", "settings", "onboarding"] }
+        "target": { "type": "string", "enum": ["chat", "dashboard", "schedule", "settings", "onboarding", "library", "translation", "ai_tools"] }
       }
     },
     "up_hb": {

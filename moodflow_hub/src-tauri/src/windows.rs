@@ -59,6 +59,9 @@ pub fn open_capture<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<(), UiError
 pub fn open_library<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<(), UiError> {
     open_tool(app, "library")
 }
+pub fn open_translation<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<(), UiError> {
+    open_tool(app, "translation")
+}
 pub fn open_ai_tools<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<(), UiError> {
     open_tool(app, "ai_tools")
 }

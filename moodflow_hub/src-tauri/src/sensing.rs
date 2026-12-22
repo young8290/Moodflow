@@ -213,14 +213,19 @@ impl SensePort for ShellPort {
     }
 
     fn open(&self, target: OpenTarget) {
-        let target = match target {
-            OpenTarget::Chat => WindowTarget::Chat,
+        let result = match target {
+            OpenTarget::Chat => windows::open(&self.app, WindowTarget::Chat),
             // 日程与待办在看板里（07 第 2 节）
-            OpenTarget::Dashboard | OpenTarget::Schedule => WindowTarget::Dashboard,
-            OpenTarget::Settings => WindowTarget::Settings,
-            OpenTarget::Onboarding => WindowTarget::Onboarding,
+            OpenTarget::Dashboard | OpenTarget::Schedule => {
+                windows::open(&self.app, WindowTarget::Dashboard)
+            }
+            OpenTarget::Settings => windows::open(&self.app, WindowTarget::Settings),
+            OpenTarget::Onboarding => windows::open(&self.app, WindowTarget::Onboarding),
+            OpenTarget::Library => windows::open_library(&self.app),
+            OpenTarget::Translation => windows::open_translation(&self.app),
+            OpenTarget::AiTools => windows::open_ai_tools(&self.app),
         };
-        if let Err(e) = windows::open(&self.app, target) {
+        if let Err(e) = result {
             crate::hlog!("打开窗口失败：{}", e.code);
         }
     }

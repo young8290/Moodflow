@@ -218,16 +218,30 @@ pub(crate) fn retry_hub() {
 }
 
 /// 菜单“Moodflow”分组里请 Hub 打开的窗口，下标即 `MenuCmd::MoodflowOpen` 的参数。
-pub const OPEN_TARGETS: [OpenTarget; 4] = [
+pub const OPEN_TARGETS: [OpenTarget; 7] = [
     OpenTarget::Chat,
     OpenTarget::Dashboard,
     OpenTarget::Schedule,
     OpenTarget::Settings,
+    OpenTarget::Library,
+    OpenTarget::Translation,
+    OpenTarget::AiTools,
 ];
+
+pub(crate) const BUFFER_TOOLS: [(&str, u8); 3] = [("资料库", 4), ("离线词典", 5), ("文字与公式", 6)];
+
+pub(crate) fn buffer_tools_available() -> bool {
+    reviewed_tools_allowed() && tap().is_some_and(|t| t.is_linked())
+}
 
 /// 菜单“和晴晴聊聊”等：请 Hub 打开窗口（MFP `open`）。Hub 没连着时菜单项是灰的。
 pub(crate) fn open(idx: u8) {
     if let (Some(t), Some(target)) = (tap(), OPEN_TARGETS.get(usize::from(idx))) {
+        if matches!(target, OpenTarget::Library | OpenTarget::Translation | OpenTarget::AiTools)
+            && !reviewed_tools_allowed()
+        {
+            return;
+        }
         t.send_open(*target);
     }
 }

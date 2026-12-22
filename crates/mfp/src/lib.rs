@@ -78,6 +78,9 @@ pub enum OpenTarget {
     Schedule,
     Settings,
     Onboarding,
+    Library,
+    Translation,
+    AiTools,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
