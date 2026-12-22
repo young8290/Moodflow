@@ -1,4 +1,4 @@
-name: Windows Dictionary Recovery
+name: Windows Candidate Recheck
 on:
   workflow_dispatch:
     inputs:
@@ -6,14 +6,19 @@ on:
         description: 'Moodflow Package run containing the verified Windows payload'
         type: string
         required: true
+      suite:
+        description: 'Independent acceptance suite for an unchanged payload'
+        type: choice
+        options: [recovery, hub]
+        default: recovery
 permissions:
   contents: read
   actions: read
 jobs:
-  recovery:
+  recheck:
     if: github.ref == 'refs/heads/main'
     runs-on: windows-2022
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: 核对候选构建来源
@@ -34,13 +39,37 @@ jobs:
           run-id: ${{ inputs.package_run }}
           github-token: ${{ github.token }}
       - name: 同一构建实包离线恢复与还原
+        if: inputs.suite == 'recovery'
         shell: pwsh
         env:
           MF_RECOVERY_PACKAGE_RUN: ${{ inputs.package_run }}
         run: ./scripts/moodflow/ci-user-dictionary-recovery.ps1 -Payload build
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && inputs.suite == 'recovery'
         with:
           name: Moodflow-Dictionary-Recovery
           path: dist/user-dictionary-recovery.json
+          if-no-files-found: error
+      - uses: actions/setup-node@v4
+        if: inputs.suite == 'hub'
+        with: { node-version: '22' }
+      - name: 同一构建的界面与原生功能
+        if: inputs.suite == 'hub'
+        shell: pwsh
+        env:
+          MF_ACCEPTANCE_BUFFER_NAV: '1'
+          MF_ACCEPTANCE_CAPTURE: '1'
+          MF_ACCEPTANCE_CAPTURE_MEDIA: '1'
+          MF_HUB_PACKAGE_RUN: ${{ inputs.package_run }}
+        run: ./scripts/moodflow/ci-hub-smoke.ps1 -Payload build -Extended
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.suite == 'hub'
+        with:
+          name: Moodflow-Hub-UI
+          path: |
+            dist/hub-ui-smoke.json
+            dist/hub-ui-processes.json
+            dist/hub-ui-*.png
+            dist/hub-ui-waits.txt
+            dist/hub-ui-stack.txt
           if-no-files-found: error

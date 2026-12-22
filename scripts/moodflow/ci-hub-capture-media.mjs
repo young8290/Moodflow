@@ -92,6 +92,8 @@ export async function verifyCaptureMedia({ capture, native, target, testDir, eva
     const rectangle = await evaluate(`document.querySelector(${selector}).getBoundingClientRect().toJSON()`)
     assert(rectangle.width >= 50 && rectangle.height >= 50, 'Capture canvas too small for the pointer fixture')
     const point = (fraction) => ({ x: rectangle.x + rectangle.width * fraction, y: rectangle.y + rectangle.height * fraction })
+    const origin = point(start)
+    await wait(`document.elementFromPoint(${origin.x},${origin.y})?.closest(${selector})`, 'Capture pointer must hit the visible editor')
     await command('Input.dispatchMouseEvent', { type: 'mousePressed', ...point(start), button: 'left', buttons: 1, clickCount: 1 })
     await command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point(end), button: 'left', buttons: 1 })
     await command('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point(end), button: 'left', buttons: 0, clickCount: 1 })
@@ -108,6 +110,7 @@ export async function verifyCaptureMedia({ capture, native, target, testDir, eva
   assert(edited && edited.extension === 'png')
   await passed('capture-editor-pointer-crop-produces-a-new-native-asset')
 
+  await wait(`!document.querySelector('.capture fieldset')?.disabled && !document.querySelector('.capture .editor select')?.disabled`, 'Crop editor stayed busy after publishing the cropped image')
   await evaluate(`(() => { const select=document.querySelector('.capture .editor select'); select.value='rectangle'; select.dispatchEvent(new Event('change',{bubbles:true})); })()`)
   await drag(0.25, 0.65)
   await click('.capture .editor > .controls:last-child button:last-child')

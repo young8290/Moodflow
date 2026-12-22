@@ -234,7 +234,10 @@ target_link_libraries(hub_stack PRIVATE dbghelp psapi)
         } catch { Write-Warning 'Unable to collect bounded native stack diagnostics.' }
     }
     if (-not $DataRecovery) {
+        $hubPackageRun = if ($env:MF_HUB_PACKAGE_RUN) { $env:MF_HUB_PACKAGE_RUN } else { $env:GITHUB_RUN_ID }
         [pscustomobject]@{
+            packageRun=$hubPackageRun
+            hubSha256=(Get-FileHash -LiteralPath (Join-Path $bin 'moodflow_hub.exe')).Hash.ToLowerInvariant()
             coreExited=($null -eq $core -or $core.HasExited)
             hubExited=($null -eq $hub -or $hub.HasExited)
             hubWindowTitle=$(if ($null -ne $hub -and -not $hub.HasExited) { $hub.MainWindowTitle } else { '' })
