@@ -1,7 +1,8 @@
 # Runs only from the portable smoke on an isolated Windows CI desktop.
 param(
     [Parameter(Mandatory)][string]$Fixture,
-    [Parameter(Mandatory)][Collections.Generic.List[string]]$Checks
+    [Parameter(Mandatory)][Collections.Generic.List[string]]$Checks,
+    [switch]$Edge
 )
 $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or $env:GITHUB_REPOSITORY -cne 'young8290/Moodflow') {
@@ -141,4 +142,8 @@ try {
 } finally {
     if (-not $notepad.HasExited) { $notepad.Kill(); $notepad.WaitForExit(5000) | Out-Null }
     $notepad.Dispose()
+}
+
+if ($Edge) {
+    & (Join-Path $PSScriptRoot 'ci-windows-edge.ps1') -Fixture $Fixture -Checks $Checks
 }

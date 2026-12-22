@@ -10,6 +10,10 @@ on:
         description: 'Check Wubi, Pinyin and bilingual input in the real Windows Notepad'
         type: boolean
         default: false
+      edge:
+        description: 'Also check native input in isolated Microsoft Edge text fields'
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -44,7 +48,8 @@ jobs:
         working-directory: Moodflow
         env:
           TEST_NOTEPAD: ${{ inputs.notepad && '1' || '0' }}
-        run: ./scripts/moodflow/ci-portable-smoke.ps1 -Dist dist -Notepad:($env:TEST_NOTEPAD -eq '1')
+          TEST_EDGE: ${{ inputs.edge && '1' || '0' }}
+        run: ./scripts/moodflow/ci-portable-smoke.ps1 -Dist dist -Notepad:($env:TEST_NOTEPAD -eq '1') -Edge:($env:TEST_EDGE -eq '1')
       - uses: actions/upload-artifact@v4
         if: always()
         with:

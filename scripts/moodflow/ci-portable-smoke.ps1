@@ -1,5 +1,5 @@
 # Exercise the distributed portable launcher in a disposable Windows VM.
-param([Parameter(Mandatory)][string]$Dist,[switch]$Notepad)
+param([Parameter(Mandatory)][string]$Dist,[switch]$Notepad,[switch]$Edge)
 $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or $env:GITHUB_REPOSITORY -cne 'young8290/Moodflow' -or -not $env:RUNNER_TEMP) { throw 'Isolated Windows CI only.' }
 if (Get-Process moodflow_core,moodflow_hub,wind_setting,wind_portable -ErrorAction SilentlyContinue) { throw 'Fresh VM required.' }
@@ -50,7 +50,7 @@ function Assert-Registered([bool]$Present) {
 }
 try {
     Assert-Registered $false
-    if ($Notepad) {
+    if ($Notepad -or $Edge) {
         $profile=Join-Path $bin 'userdata'
         New-Item -ItemType Directory -Path $profile | Out-Null
         [IO.File]::WriteAllText((Join-Path $profile 'config.toml'),@'
@@ -67,8 +67,8 @@ chinese_mode = true
     $hub=Wait-Owned 'moodflow_hub.exe'
     Assert-Registered $true
     $checks.Add('portable-starts-core-hub-and-registers-both-architectures')
-    if ($Notepad) {
-        & (Join-Path $PSScriptRoot 'ci-windows-notepad.ps1') -Fixture $root -Checks $checks
+    if ($Notepad -or $Edge) {
+        & (Join-Path $PSScriptRoot 'ci-windows-notepad.ps1') -Fixture $root -Checks $checks -Edge:$Edge
     }
     Invoke-Launcher '--settings'
     $settings=Wait-Owned 'wind_setting.exe'
