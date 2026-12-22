@@ -86,7 +86,7 @@ try {
     Click-Relative $window 0.25 0.06
     Save-Desktop '2-deployment'
     # Update is the leftmost button on the deployment page.
-    Click-Relative $window 0.18 0.31
+    Click-Relative $window 0.18 0.50
     $dialog=Wait-Dialog $window $launcher.Id
     Save-Desktop '3-file'
     [Windows.Forms.SendKeys]::SendWait('%n')
