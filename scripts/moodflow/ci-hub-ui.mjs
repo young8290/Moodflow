@@ -5,10 +5,14 @@ import { writeFile, mkdir } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import path from 'node:path'
 import { verifyExtendedTools } from './ci-hub-extended.mjs'
+import { verifyDataRecovery } from './ci-hub-data-recovery.mjs'
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true', 'isolated Windows CI only')
 assert.equal(process.platform, 'win32')
-const [portText, reportPath, extendedFixture, mfpPortText] = process.argv.slice(2)
+const [portText, reportPath, modeOrExtendedFixture, fixtureOrMfpPort, recoveryStage] = process.argv.slice(2)
+const dataRecovery = modeOrExtendedFixture === '--data-recovery'
+const extendedFixture = dataRecovery ? undefined : modeOrExtendedFixture
+const mfpPortText = dataRecovery ? undefined : fixtureOrMfpPort
 const port = Number(portText)
 assert(Number.isInteger(port) && port > 1024 && port < 65536)
 assert(path.isAbsolute(reportPath))
@@ -138,12 +142,7 @@ function sendMfp(value) {
   mfpClient.write(Buffer.concat([length,body]))
 }
 
-try {
-  await mkdir(path.dirname(reportPath), { recursive: true })
-  if (mfpPortText) await startMfpFixture()
-  await connect()
-  await wait(`window.__TAURI_INTERNALS__ && document.querySelector('nav.nav')`, 'Actual Tauri bridge did not initialize')
-
+async function verifyDashboard() {
   await page(7, '.library')
   await click('.library-head button.primary')
   await input('.library .editor input.title', 'Moodflow CI synthetic note')
@@ -225,6 +224,18 @@ try {
       await wait(`document.querySelector(${JSON.stringify('main.page '+selector)})`, `MFP did not open ${target}`)
     }
     await passed('buffer-tools-mfp-opens-packaged-pages')
+  }
+}
+
+try {
+  await mkdir(path.dirname(reportPath), { recursive: true })
+  if (mfpPortText) await startMfpFixture()
+  await connect()
+  await wait(`window.__TAURI_INTERNALS__ && document.querySelector('nav.nav')`, 'Actual Tauri bridge did not initialize')
+  if (dataRecovery) {
+    await verifyDataRecovery({ fixture: fixtureOrMfpPort, stage: recoveryStage, evaluate, passed })
+  } else {
+    await verifyDashboard()
   }
 } catch (error) {
   report.failure = String(error.message ?? error).slice(0, 1500)

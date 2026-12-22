@@ -9,13 +9,17 @@ import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
 
+export function nativeRequests(evaluate) {
+  return async (command, method, payload = {}) => {
+    return evaluate(`(async()=>{try { const bytes=await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)}, ${JSON.stringify({method,payload:JSON.stringify(payload)})}); return {ok:true,value:JSON.parse(bytes)} } catch(error){return {ok:false,code:error?.code??error?.message_key??String(error)}}})()`)
+  }
+}
+
 export async function verifyExtendedTools({ fixture, evaluate, page, passed, click, wait }) {
   assert(path.isAbsolute(fixture))
   const testDir = path.join(fixture, 'extended')
   await mkdir(testDir)
-  async function native(command, method, payload = {}) {
-    return evaluate(`(async()=>{try { const bytes=await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)}, ${JSON.stringify({method,payload:JSON.stringify(payload)})}); return {ok:true,value:JSON.parse(bytes)} } catch(error){return {ok:false,code:error?.code??error?.message_key??String(error)}}})()`)
-  }
+  const native = nativeRequests(evaluate)
   async function call(command, method, payload) {
     const result = await native(command, method, payload)
     assert(result.ok, `${command}.${method} failed: ${result.code}`)

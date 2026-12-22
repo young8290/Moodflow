@@ -1,5 +1,5 @@
 # Real packaged Hub + core, synthetic data, disposable Windows CI only.
-param([Parameter(Mandatory)][string]$Payload,[switch]$Extended)
+param([Parameter(Mandatory)][string]$Payload,[switch]$Extended,[switch]$DataRecovery)
 $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or
     $env:GITHUB_REPOSITORY -cne 'young8290/Moodflow' -or -not $env:RUNNER_TEMP) {
@@ -21,7 +21,10 @@ New-Item -ItemType Directory -Path $user | Out-Null
 $configDir=Join-Path $bin 'userdata'
 New-Item -ItemType Directory -Path $configDir | Out-Null
 # Exercise the production watchdog race as well as explicit second-instance wakes.
-[IO.File]::WriteAllText((Join-Path $configDir 'config.toml'),"[moodflow]`nenabled = true`nhub_autostart = true`n")
+$autostart = if ($DataRecovery) { 'false' } else { 'true' }
+[IO.File]::WriteAllText((Join-Path $configDir 'config.toml'),"[moodflow]`nenabled = true`nhub_autostart = $autostart`n")
+$hubData=Join-Path $user 'hub'
+$webview=Join-Path $fixture 'webview'
 foreach ($name in @('temp','webview')) {
     New-Item -ItemType Directory -Path (Join-Path $fixture $name) | Out-Null
 }
@@ -50,8 +53,8 @@ function Start-Owned([string]$Name,[string[]]$Arguments) {
     # browser data and temporary files are still explicitly isolated below.
     $info.Environment['TEMP']=Join-Path $fixture 'temp'
     $info.Environment['TMP']=Join-Path $fixture 'temp'
-    $info.Environment['MF_HUB_DATA_DIR']=Join-Path $user 'hub'
-    $info.Environment['WEBVIEW2_USER_DATA_FOLDER']=Join-Path $fixture 'webview'
+    $info.Environment['MF_HUB_DATA_DIR']=$hubData
+    $info.Environment['WEBVIEW2_USER_DATA_FOLDER']=$webview
     $info.Environment['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS']="--remote-debugging-address=127.0.0.1 --remote-debugging-port=$port"
     if ($testBufferNavigation -and $Name -ceq 'moodflow_hub.exe') { $info.Environment['MF_MFP_TCP']="127.0.0.1:$mfpPort" }
     foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
@@ -63,6 +66,30 @@ $wake=$null
 $cold=@()
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'dist') | Out-Null
 try {
+    if ($DataRecovery) {
+        $core=Start-Owned 'moodflow_core.exe' @()
+        # The Hub mutex is per Windows session. Reopen the same two data roots
+        # sequentially to exercise persisted replica baselines on each restart.
+        foreach ($stage in @('a-export','b-restore','a-upload','b-conflict','a-delete','b-deleted')) {
+            $profile=$stage.Substring(0,1)
+            $hubData=Join-Path $fixture "profile-$profile"
+            $webview=Join-Path $fixture "webview-$profile"
+            $listener.Start()
+            $port=$listener.LocalEndpoint.Port
+            $listener.Stop()
+            $instance=Start-Owned 'moodflow_hub.exe' @('--open','dashboard')
+            $cold+=$instance
+            try {
+                $report=Join-Path $root "dist/windows-data-recovery-$stage.json"
+                & node (Join-Path $PSScriptRoot 'ci-hub-ui.mjs') $port $report --data-recovery $fixture $stage
+                if ($LASTEXITCODE -ne 0) { throw "Packaged data recovery failed at $stage. See the synthetic report." }
+            } finally {
+                if (-not $instance.HasExited) { $instance.Kill($true) }
+                if (-not $instance.WaitForExit(10000)) { throw "Hub did not exit at $stage." }
+            }
+        }
+        return
+    }
     # Exercise cold single-instance contention before the first WebView exists.
     # Any one of the launches may become primary; the explicit dashboard request
     # must reach it even when a background launch wins the race.
@@ -169,15 +196,17 @@ target_link_libraries(hub_stack PRIVATE dbghelp psapi)
             } finally { $probe.Dispose() }
         } catch { Write-Warning 'Unable to collect bounded native stack diagnostics.' }
     }
-    [pscustomobject]@{
-        coreExited=($null -eq $core -or $core.HasExited)
-        hubExited=($null -eq $hub -or $hub.HasExited)
-        hubWindowTitle=$(if ($null -ne $hub -and -not $hub.HasExited) { $hub.MainWindowTitle } else { '' })
-        hubWindowHung=$(if ($null -ne $hub -and -not $hub.HasExited) { [MoodflowWindowProbe]::IsHungAppWindow($hub.MainWindowHandle) } else { $null })
-        hubExitCode=$(if ($null -ne $hub -and $hub.HasExited) { $hub.ExitCode } else { $null })
-        backgroundWakeExited=($null -ne $wake -and $wake.HasExited)
-        backgroundWakeExitCode=$(if ($null -ne $wake -and $wake.HasExited) { $wake.ExitCode } else { $null })
-    } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'dist/hub-ui-processes.json') -Encoding utf8
+    if (-not $DataRecovery) {
+        [pscustomobject]@{
+            coreExited=($null -eq $core -or $core.HasExited)
+            hubExited=($null -eq $hub -or $hub.HasExited)
+            hubWindowTitle=$(if ($null -ne $hub -and -not $hub.HasExited) { $hub.MainWindowTitle } else { '' })
+            hubWindowHung=$(if ($null -ne $hub -and -not $hub.HasExited) { [MoodflowWindowProbe]::IsHungAppWindow($hub.MainWindowHandle) } else { $null })
+            hubExitCode=$(if ($null -ne $hub -and $hub.HasExited) { $hub.ExitCode } else { $null })
+            backgroundWakeExited=($null -ne $wake -and $wake.HasExited)
+            backgroundWakeExitCode=$(if ($null -ne $wake -and $wake.HasExited) { $wake.ExitCode } else { $null })
+        } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'dist/hub-ui-processes.json') -Encoding utf8
+    }
     foreach ($process in (@($wake,$core)+$cold)) {
         if ($null -ne $process) {
             try {
@@ -188,7 +217,8 @@ target_link_libraries(hub_stack PRIVATE dbghelp psapi)
     # Preserve only application diagnostics, never the synthetic vault/profile.
     $logs=Join-Path $user 'logs'
     if (Test-Path -LiteralPath $logs) {
-        Copy-Item -LiteralPath $logs -Destination (Join-Path $root 'dist/hub-ui-core-logs') -Recurse -Force
+        $logArtifact = if ($DataRecovery) { 'dist/windows-data-recovery-core-logs' } else { 'dist/hub-ui-core-logs' }
+        Copy-Item -LiteralPath $logs -Destination (Join-Path $root $logArtifact) -Recurse -Force
     }
     $logs=Join-Path $user 'hub/logs'
     if (Test-Path -LiteralPath $logs) {

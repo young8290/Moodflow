@@ -30,6 +30,9 @@ jobs:
           MF_ACCEPTANCE_CAPTURE: '1'
           MF_ACCEPTANCE_INPUT_TOOLS: '1'
         run: ./scripts/moodflow/ci-hub-smoke.ps1 -Payload build -Extended
+      - name: 两套独立 Windows 资料的同步与恢复
+        shell: pwsh
+        run: ./scripts/moodflow/ci-hub-smoke.ps1 -Payload build -DataRecovery
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -38,4 +41,5 @@ jobs:
             dist/hub-ui-smoke.json
             dist/hub-ui-processes.json
             dist/hub-ui-*.png
+            dist/windows-data-recovery-*.json
           if-no-files-found: error
