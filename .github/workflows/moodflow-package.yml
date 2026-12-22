@@ -71,7 +71,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: young8290/moodflow-setting
-          ref: c6e7682ee2f1c725cf7291f982bea83d4d6e410b
+          ref: bcf570cf82dd210436fb8235da6c2c50c014e7fc
           path: moodflow-setting
       - name: 检出 moodflow-portable
         uses: actions/checkout@v4
@@ -249,6 +249,32 @@ jobs:
         with:
           name: Moodflow-Install-Smoke
           path: Moodflow/dist/install-smoke.json
+          if-no-files-found: error
+          retention-days: 14
+
+  upgrade:
+    name: Windows 跨版本升级验收
+    needs: windows
+    if: ${{ inputs.release_version != '' && inputs.release_version != '0.124.1-beta.1' }}
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Moodflow
+      - uses: actions/download-artifact@v4
+        with:
+          name: Moodflow-Setup
+          path: Moodflow/dist
+      - name: 真实首发版原地升级并卸载
+        shell: pwsh
+        working-directory: Moodflow
+        run: ./scripts/moodflow/ci-windows-upgrade.ps1 -Dist dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Moodflow-Upgrade-Smoke
+          path: Moodflow/dist/windows-upgrade.json
           if-no-files-found: error
           retention-days: 14
 

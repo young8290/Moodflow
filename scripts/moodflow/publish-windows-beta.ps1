@@ -19,6 +19,8 @@ $jobs = Get-Json @('api',"repos/$repo/actions/runs/$RunId/jobs?per_page=100")
 foreach ($name in @('Windows 安装包','Windows 安装与卸载验收','Windows 完整包界面与原生调用验收','Windows 真实 TSF 与权限隔离验收')) {
     if (@($jobs.jobs | Where-Object { $_.name -ceq $name -and $_.conclusion -ceq 'success' }).Count -ne 1) { throw "Missing successful acceptance job: $name" }
 }
+$requireUpgrade = $Version -ne '0.124.1-beta.1'
+if ($requireUpgrade -and @($jobs.jobs | Where-Object { $_.name -ceq 'Windows 跨版本升级验收' -and $_.conclusion -ceq 'success' }).Count -ne 1) { throw 'Cross-version upgrade acceptance is required.' }
 $portableRun = Get-Json @('api',"repos/$repo/actions/runs/$PortableRunId")
 if ($portableRun.name -cne 'Windows Portable Acceptance' -or $portableRun.head_repository.full_name -cne $repo -or $portableRun.head_branch -cne 'main' -or $portableRun.conclusion -cne 'success') { throw 'Successful portable acceptance is required.' }
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
@@ -27,6 +29,9 @@ if (Test-Path -LiteralPath $work) { throw "Use a fresh candidate output director
 New-Item -ItemType Directory -Path $work | Out-Null
 foreach ($artifact in @('Moodflow-Setup','Moodflow-Install-Smoke','Moodflow-Hub-UI','Moodflow-TSF-E2E','stage-windows')) {
     Invoke-Gh @('run','download',"$RunId",'-R',$repo,'-n',$artifact,'-D',(Join-Path $work $artifact)) | Out-Host
+}
+if ($requireUpgrade) {
+    Invoke-Gh @('run','download',"$RunId",'-R',$repo,'-n','Moodflow-Upgrade-Smoke','-D',(Join-Path $work 'Moodflow-Upgrade-Smoke')) | Out-Host
 }
 Invoke-Gh @('run','download',"$PortableRunId",'-R',$repo,'-n','Moodflow-Portable-Smoke','-D',(Join-Path $work 'Moodflow-Portable-Smoke')) | Out-Host
 $dist = Join-Path $work 'Moodflow-Setup'
@@ -59,6 +64,11 @@ foreach ($kind in $tokens.Keys) {
 $metadata = Get-Content -LiteralPath (Join-Path $dist 'latest.json') -Raw | ConvertFrom-Json
 if ($metadata.version -cne $Version -or $metadata.tag -cne $tag -or $metadata.sha256 -cne $distribution.setup.sha256 -or $metadata.size -ne $distribution.setup.size) { throw 'Published update metadata mismatch.' }
 $receipt = [ordered]@{version=$Version;sourceCommit=$run.head_sha;workflowRun=$RunId;portableRun=$PortableRunId;distribution=$distribution;installer=$install.tests;portable=$portableReceipt.checks;nativeUi=$ui.checks;tsf=$tokens;signature='NotSigned'}
+if ($requireUpgrade) {
+    $upgrade = Get-Content -LiteralPath (Join-Path $work 'Moodflow-Upgrade-Smoke/windows-upgrade.json') -Raw | ConvertFrom-Json
+    if ($upgrade.failure -or $upgrade.version -cne $Version -or $upgrade.setupSha256 -cne $distribution.setup.sha256 -or @($upgrade.checks).Count -ne 4) { throw 'Cross-version upgrade receipt does not match this candidate.' }
+    $receipt.upgrade = $upgrade
+}
 $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $dist 'acceptance.json') -Encoding utf8
 $notes = @"
 <!-- user-facing:start -->
