@@ -31,11 +31,16 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed, cli
     await page(11,'.capture')
     const capture = (method,payload) => call('capture_request',method,payload)
     const title=`Moodflow capture fixture ${randomUUID()}`
-    const script=`Add-Type -AssemblyName System.Windows.Forms
+    const script=`$ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
+Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $form=[Windows.Forms.Form]::new()
 $form.Text='${title}'
 $form.ClientSize=[Drawing.Size]::new(640,240)
+$form.ShowInTaskbar=$true
+$form.TopMost=$true
+$form.Add_Shown({ [Console]::WriteLine("READY " + $form.Handle.ToInt64()) })
 $label=[Windows.Forms.Label]::new()
 $label.Font=[Drawing.Font]::new('Segoe UI',36,[Drawing.FontStyle]::Bold)
 $label.Text='MOODFLOW 12345'
@@ -46,27 +51,25 @@ $form.Controls.Add($label)
 $form.ShowDialog() | Out-Null
 `
     const encoded=Buffer.from(script,'utf16le').toString('base64')
-    const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-STA','-EncodedCommand',encoded],{windowsHide:true,stdio:['ignore','ignore','pipe']})
+    const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-STA','-EncodedCommand',encoded],{windowsHide:false,stdio:['ignore','pipe','pipe']})
     const closed=new Promise(resolve=>child.once('close',resolve))
     child.on('error',()=>{})
     let diagnostics=''
     child.stderr.on('data',data=>{ diagnostics=(diagnostics+data.toString()).slice(-500) })
+    let ready=''
+    child.stdout.on('data',data=>{ ready=(ready+data.toString()).slice(-100) })
     try {
       const status=await capture('status')
       assert(status.supported && status.helper)
-      let window
-      let ocrAvailable=false
       const deadline=Date.now()+10000
-      while (Date.now()<deadline) {
+      while (!/READY \d+/.test(ready) && Date.now()<deadline) {
         assert.equal(child.exitCode,null,`Synthetic capture process exited: ${diagnostics}`)
-        const result=await capture('targets')
-        window=result.windows.find(item=>item.title===title && item.pid===child.pid)
-        ocrAvailable=result.ocr_available
-        if (window) break
         await new Promise(resolve=>setTimeout(resolve,200))
       }
-      assert(window,`Could not enumerate the owned synthetic capture window: ${diagnostics}`)
-      const target={kind:'window',hwnd:window.hwnd,pid:window.pid}
+      const hwnd=Number(/READY (\d+)/.exec(ready)?.[1])
+      assert(Number.isSafeInteger(hwnd) && hwnd>0,`Synthetic capture window did not open: ${diagnostics}`)
+      const {ocr_available:ocrAvailable}=await capture('targets')
+      const target={kind:'window',hwnd,pid:child.pid}
       const {asset}=await capture('start',{request:{operation:'screenshot',target}})
       assert.equal(asset.extension,'png')
       const screenshot=path.join(testDir,'synthetic.png')
