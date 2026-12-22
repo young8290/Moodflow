@@ -199,7 +199,7 @@ $form.ShowDialog() | Out-Null
         await verifyCaptureScroll({ capture, native, target, testDir, evaluate, passed, wait, fixture })
       }
       if (process.env.MF_ACCEPTANCE_CAPTURE_AUDIO === '1') {
-        await verifyCaptureAudio({ capture, native, target, testDir, passed })
+        await verifyCaptureAudio({ capture, native, target, testDir, evaluate, passed })
       }
     } finally {
       child.kill()

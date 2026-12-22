@@ -1,13 +1,10 @@
 // Optional acceptance on a disposable Windows desktop with a default render device.
 import assert from 'node:assert/strict'
-import { execFile, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { promisify } from 'node:util'
-
-const execFileAsync = promisify(execFile)
 const sourceRate = 48000
 const frequency = 997
 const duration = 3
@@ -53,9 +50,7 @@ if (-not [MoodflowPlayback]::PlaySound($env:MF_CAPTURE_TEST_WAV,[IntPtr]::Zero,0
 try { [Console]::ReadLine() | Out-Null } finally { [MoodflowPlayback]::PlaySound($null,[IntPtr]::Zero,0) | Out-Null }
 `
 
-export async function verifyCaptureAudio({ capture, native, target, testDir, passed }) {
-  // Decoding the exported audio checks the actual tone, not just an MP4 metadata field.
-  await execFileAsync('ffmpeg', ['-version'], { windowsHide: true, timeout: 10000 })
+export async function verifyCaptureAudio({ capture, native, target, testDir, evaluate, passed }) {
   const wav = path.join(testDir, 'loopback-tone.wav')
   await writeFile(wav, toneWav())
   const args = ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(playback, 'utf16le').toString('base64')]
@@ -87,27 +82,29 @@ export async function verifyCaptureAudio({ capture, native, target, testDir, pas
     assert((await capture('export', { id: asset.id, path: file })).exported)
     const bytes = await readFile(file)
     assert.equal(createHash('sha256').update(bytes).digest('hex'), asset.sha256)
-    const { stdout: pcm } = await execFileAsync('ffmpeg', [
-      '-nostdin', '-hide_banner', '-loglevel', 'error', '-i', file,
-      '-map', '0:a:0', '-ac', '1', '-ar', `${sourceRate}`, '-f', 's16le', 'pipe:1',
-    ], { encoding: 'buffer', windowsHide: true, timeout: 15000, maxBuffer: 2 * 1024 * 1024 })
-    const samples = pcm.length / 2
-    assert(samples >= sourceRate * 2.2 && samples < sourceRate * 4, 'Decoded audio duration differs from the recording')
-    const segment = sourceRate / 4
-    const omega = 2 * Math.PI * frequency / sourceRate
-    for (const seconds of [0.5, 1.25, 2]) {
-      const start = seconds * sourceRate
-      let real = 0
-      let imag = 0
-      let energy = 0
-      for (let index = 0; index < segment; index++) {
-        const sample = pcm.readInt16LE(2 * (start + index)) / 32768
-        real += sample * Math.cos(omega * index)
-        imag += sample * Math.sin(omega * index)
-        energy += sample * sample
-      }
-      const rms = Math.sqrt(energy / segment)
-      const coherence = 2 * (real * real + imag * imag) / (energy * segment)
+    // Decode via the shipped WebView2 runtime without playing the recorded audio.
+    const summary = await evaluate(`(async()=>{
+      const data=Uint8Array.from(atob(${JSON.stringify(bytes.toString('base64'))}), char=>char.charCodeAt(0));
+      const audioContext = new OfflineAudioContext(1, 1, ${sourceRate});
+      const decoded=await audioContext.decodeAudioData(data.buffer);
+      const pcm=decoded.getChannelData(0);
+      const segment=${sourceRate}/4;
+      const omega=2*Math.PI*${frequency}/${sourceRate};
+      const checks=[0.5,1.25,2].map(seconds=>{
+        const start=seconds*${sourceRate};
+        let real=0, imag=0, energy=0;
+        for (let index=0; index<segment; index++) {
+          const sample=pcm[start+index];
+          real+=sample*Math.cos(omega*index);
+          imag+=sample*Math.sin(omega*index);
+          energy+=sample*sample;
+        }
+        return { seconds, rms:Math.sqrt(energy/segment), coherence:2*(real*real+imag*imag)/(energy*segment) };
+      });
+      return {duration:decoded.duration, checks};
+    })()`)
+    assert(summary.duration >= 2.2 && summary.duration < 4, 'Decoded audio duration differs from the recording')
+    for (const { seconds, rms, coherence } of summary.checks) {
       assert(rms > 0.002 && coherence > 0.65, `Decoded loopback audio lost its fixture tone near ${seconds}s`)
     }
     await passed('capture-wasapi-loopback-contains-the-rendered-tone-throughout-exported-video')
