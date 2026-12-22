@@ -71,7 +71,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: young8290/moodflow-setting
-          ref: bcf570cf82dd210436fb8235da6c2c50c014e7fc
+          ref: 1c95a0af6d931e31803e6b83daa230d89d6f2e5f
           path: moodflow-setting
       - name: 检出 moodflow-portable
         uses: actions/checkout@v4
