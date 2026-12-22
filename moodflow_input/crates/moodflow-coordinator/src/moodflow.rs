@@ -228,7 +228,8 @@ pub const OPEN_TARGETS: [OpenTarget; 7] = [
     OpenTarget::AiTools,
 ];
 
-pub(crate) const BUFFER_TOOLS: [(&str, u8); 3] = [("资料库", 4), ("离线词典", 5), ("文字与公式", 6)];
+pub(crate) const BUFFER_TOOLS: [(&str, u8); 3] =
+    [("资料库", 4), ("离线词典", 5), ("文字与公式", 6)];
 
 pub(crate) fn buffer_tools_available() -> bool {
     reviewed_tools_allowed() && tap().is_some_and(|t| t.is_linked())
@@ -237,8 +238,10 @@ pub(crate) fn buffer_tools_available() -> bool {
 /// 菜单“和晴晴聊聊”等：请 Hub 打开窗口（MFP `open`）。Hub 没连着时菜单项是灰的。
 pub(crate) fn open(idx: u8) {
     if let (Some(t), Some(target)) = (tap(), OPEN_TARGETS.get(usize::from(idx))) {
-        if matches!(target, OpenTarget::Library | OpenTarget::Translation | OpenTarget::AiTools)
-            && !reviewed_tools_allowed()
+        if matches!(
+            target,
+            OpenTarget::Library | OpenTarget::Translation | OpenTarget::AiTools
+        ) && !reviewed_tools_allowed()
         {
             return;
         }
