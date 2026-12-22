@@ -7,7 +7,7 @@ on:
         type: string
         required: true
       notepad:
-        description: 'Type and save a Wubi character in the real Windows Notepad'
+        description: 'Check Wubi, Pinyin and bilingual input in the real Windows Notepad'
         type: boolean
         default: false
 permissions:

@@ -53,7 +53,14 @@ try {
     if ($Notepad) {
         $profile=Join-Path $bin 'userdata'
         New-Item -ItemType Directory -Path $profile | Out-Null
-        [IO.File]::WriteAllText((Join-Path $profile 'config.toml'),"[schema]`nactive='wubi86'`n[input.default]`nchinese_mode=true")
+        [IO.File]::WriteAllText((Join-Path $profile 'config.toml'),@'
+[schema]
+active = "wubi86"
+[input.default]
+chinese_mode = true
+[keys.key_actions]
+"ctrl+shift+f8" = "switch_schema:pinyin"
+'@)
     }
     Invoke-Launcher '--start'
     $core=Wait-Owned 'moodflow_core.exe'
