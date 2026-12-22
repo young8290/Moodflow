@@ -16,7 +16,7 @@ $run = Get-Json @('api',"repos/$repo/actions/runs/$RunId")
 if ($run.name -cne 'Moodflow Package' -or $run.event -cne 'workflow_dispatch' -or $run.head_branch -cne 'main' -or
     $run.head_repository.full_name -cne $repo -or $run.status -cne 'completed' -or $run.head_sha -notmatch '^[0-9a-f]{40}$') { throw 'Expected a completed main-branch Windows candidate run.' }
 $jobs = Get-Json @('api',"repos/$repo/actions/runs/$RunId/jobs?per_page=100")
-foreach ($name in @('Windows 安装包','Windows 安装与卸载验收','Windows 完整包界面与原生调用验收','Windows 真实 TSF 与权限隔离验收')) {
+foreach ($name in @('Windows 安装包','Windows 安装与卸载验收','Windows 完整包界面与原生调用验收','Windows 用户词库实包恢复验收','Windows 真实 TSF 与权限隔离验收')) {
     if (@($jobs.jobs | Where-Object { $_.name -ceq $name -and $_.conclusion -ceq 'success' }).Count -ne 1) { throw "Missing successful acceptance job: $name" }
 }
 $requireUpgrade = $Version -ne '0.124.1-beta.1'
@@ -35,7 +35,7 @@ $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $work = Join-Path $root "dist/public-$Version-$RunId"
 if (Test-Path -LiteralPath $work) { throw "Use a fresh candidate output directory; existing evidence is at $work" }
 New-Item -ItemType Directory -Path $work | Out-Null
-foreach ($artifact in @('Moodflow-Setup','Moodflow-Install-Smoke','Moodflow-Hub-UI','Moodflow-TSF-E2E','stage-windows')) {
+foreach ($artifact in @('Moodflow-Setup','Moodflow-Install-Smoke','Moodflow-Hub-UI','Moodflow-Dictionary-Recovery','Moodflow-TSF-E2E','stage-windows')) {
     Invoke-Gh @('run','download',"$RunId",'-R',$repo,'-n',$artifact,'-D',(Join-Path $work $artifact)) | Out-Host
 }
 if ($requireUpgrade) {
@@ -59,7 +59,17 @@ $processes = Get-Content -LiteralPath (Join-Path $work 'Moodflow-Hub-UI/hub-ui-p
 if ($install.failure -or $install.setupSha256 -cne $distribution.setup.sha256 -or @($install.tests).Count -ne 6 -or
     @($install.dllRegistrations).Count -ne 2 -or @($install.dllRegistrations | Where-Object { -not $_.copyMatches -or -not $_.appPackagesReadExecute -or -not $_.restrictedPackagesReadExecute }).Count) { throw 'Installer acceptance evidence is incomplete.' }
 $expectedUiChecks = @('library-save','library-reload','offline-dictionary','vault-native-roundtrip','workspace-local-note','offline-latex-and-consent','explicit-buffer-roundtrip','capture-entry','sync-entry','background-wake-keeps-onboarding','capture-packaged-window-screenshot-export-and-ocr','library-markdown-roundtrip-and-conflict','citation-offline-bibtex-roundtrip','vault-encrypted-backup-and-native-lock','sync-real-encrypted-folder-and-idempotent-run','workspace-real-conpty-navigate-and-end','buffer-tools-mfp-opens-packaged-pages')
+$expectedUiChecks += @('capture-window-qr-decoded-by-native-helper','capture-abort-leaves-no-published-asset','capture-packaged-mp4-cropped-recording-and-export','capture-packaged-gif-cropped-recording-and-export','capture-editor-pointer-crop-produces-a-new-native-asset','capture-editor-rectangle-mark-is-persisted-in-a-new-png','capture-pinned-window-protects-asset-until-unpinned')
 if ($ui.failure -or @($ui.checks).Count -ne $expectedUiChecks.Count -or @($expectedUiChecks | Where-Object { $_ -cnotin $ui.checks }).Count -or $processes.hubExited -or $processes.hubWindowHung -or -not $processes.backgroundWakeExited -or $processes.backgroundWakeExitCode -ne 0) { throw 'Native window acceptance evidence is incomplete.' }
+$recoveryPath = Join-Path $work 'Moodflow-Dictionary-Recovery/user-dictionary-recovery.json'
+$recovery = Get-Content -LiteralPath $recoveryPath -Raw | ConvertFrom-Json
+$expectedRecovery = @('packaged-cli-offline-recovery-and-offline-inspect','packaged-cli-recovery-refuses-to-overwrite-existing-export','packaged-cli-preserves-corrupt-source-and-publishes-no-partial-export','packaged-cli-restores-synthetic-phrase-in-fresh-database-and-restarts')
+$zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $dist $distribution.portable.name))
+try {
+    $stream = $zip.GetEntry("Moodflow-$Version/moodflow_core.exe").Open()
+    try { $coreHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)).ToLowerInvariant() } finally { $stream.Dispose() }
+} finally { $zip.Dispose() }
+if ($recovery.failure -or $recovery.coreSha256 -cne $coreHash -or @($recovery.checks).Count -ne $expectedRecovery.Count -or @($expectedRecovery | Where-Object { $_ -cnotin $recovery.checks }).Count) { throw 'Dictionary recovery receipt does not match the candidate.' }
 $tokens = [ordered]@{ordinary='0:0';appcontainer='1:0';lpac='1:1'}
 foreach ($kind in $tokens.Keys) {
     $folder = Join-Path $work "Moodflow-TSF-E2E/tsf-e2e-$kind"
@@ -72,7 +82,7 @@ foreach ($kind in $tokens.Keys) {
 }
 $metadata = Get-Content -LiteralPath (Join-Path $dist 'latest.json') -Raw | ConvertFrom-Json
 if ($metadata.version -cne $Version -or $metadata.tag -cne $tag -or $metadata.sha256 -cne $distribution.setup.sha256 -or $metadata.size -ne $distribution.setup.size) { throw 'Published update metadata mismatch.' }
-$receipt = [ordered]@{version=$Version;sourceCommit=$run.head_sha;workflowRun=$RunId;portableRun=$PortableRunId;distribution=$distribution;installer=$install.tests;portable=$portableReceipt.checks;nativeUi=$ui.checks;tsf=$tokens;signature='NotSigned'}
+$receipt = [ordered]@{version=$Version;sourceCommit=$run.head_sha;workflowRun=$RunId;portableRun=$PortableRunId;distribution=$distribution;installer=$install.tests;portable=$portableReceipt.checks;nativeUi=$ui.checks;dictionaryRecovery=$recovery;tsf=$tokens;signature='NotSigned'}
 if ($requireUpgrade) {
     $upgrade = Get-Content -LiteralPath (Join-Path $work 'Moodflow-Upgrade-Smoke/windows-upgrade.json') -Raw | ConvertFrom-Json
     if ($upgrade.failure -or $upgrade.version -cne $Version -or $upgrade.setupSha256 -cne $distribution.setup.sha256 -or @($upgrade.checks).Count -ne 4) { throw 'Cross-version upgrade receipt does not match this candidate.' }
@@ -94,7 +104,7 @@ Moodflow Windows $Version 公开测试版
 - AI 联网、加密同步需用户自行配置服务。正式市场源、多屏及部分第三方应用仍在进一步验收。请勿将测试版作为重要资料的唯一副本。$upgradeNotes
 <!-- user-facing:end -->
 
-自动验证：六阶段安装卸载、十七项打包界面及原生调用（含截图与 OCR、文献导入导出、加密密码备份、加密文件夹同步、PowerShell 和 Buffer 工具导航）、普通/AppContainer/LPAC 三类真实 TSF 宿主、双架构 COM 权限、便携文件完整性和便携启动、停止、重启均已通过。
+自动验证已通过六阶段安装卸载、$($ui.checks.Count) 项打包界面及原生调用、用户词库离线导出和检查、普通/AppContainer/LPAC 三类真实 TSF 宿主、双架构 COM 权限，以及便携启动、停止和重启。捕获检查涵盖单窗口截图、OCR、二维码、录制、裁剪、标注及贴图。
 
 构建来源：https://github.com/$repo/actions/runs/$RunId
 对应源码：$($run.head_sha)

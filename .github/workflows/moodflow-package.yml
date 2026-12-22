@@ -305,6 +305,7 @@ jobs:
         env:
           MF_ACCEPTANCE_BUFFER_NAV: '1'
           MF_ACCEPTANCE_CAPTURE: '1'
+          MF_ACCEPTANCE_CAPTURE_MEDIA: '1'
         run: ./scripts/moodflow/ci-hub-smoke.ps1 -Payload (Join-Path $PWD 'build') -Extended
       - name: 上传界面验收记录
         if: always()
@@ -319,6 +320,32 @@ jobs:
             Moodflow/dist/hub-ui-*.png
             Moodflow/dist/hub-ui-core-logs/
             Moodflow/dist/hub-ui-hub-logs/
+          if-no-files-found: error
+          retention-days: 14
+
+  recovery:
+    name: Windows 用户词库实包恢复验收
+    needs: windows
+    if: ${{ inputs.release_version != '' }}
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Moodflow
+      - uses: actions/download-artifact@v4
+        with:
+          name: Moodflow-Payload
+          path: Moodflow/build
+      - name: 已打包 CLI 离线检查与独立空库还原
+        shell: pwsh
+        working-directory: Moodflow
+        run: ./scripts/moodflow/ci-user-dictionary-recovery.ps1 -Payload build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Moodflow-Dictionary-Recovery
+          path: Moodflow/dist/user-dictionary-recovery.json
           if-no-files-found: error
           retention-days: 14
 
