@@ -1,7 +1,7 @@
 # Publish a verified public beta built by Moodflow Package on main.
 # This script runs after all system-acceptance jobs succeed. It creates a draft,
 # verifies uploaded asset digests against local bytes, then publishes it.
-param([Parameter(Mandatory)][long]$RunId,[Parameter(Mandatory)][long]$PortableRunId,[Parameter(Mandatory)][string]$Version,[long]$UpgradeRunId)
+param([Parameter(Mandatory)][long]$RunId,[Parameter(Mandatory)][long]$PortableRunId,[Parameter(Mandatory)][string]$Version,[long]$UpgradeRunId,[long]$RecoveryRunId)
 $ErrorActionPreference = 'Stop'
 $repo = 'young8290/Moodflow'
 if ($Version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.[1-9][0-9]*$') { throw 'Expected a numbered beta version.' }
@@ -16,28 +16,38 @@ $run = Get-Json @('api',"repos/$repo/actions/runs/$RunId")
 if ($run.name -cne 'Moodflow Package' -or $run.event -cne 'workflow_dispatch' -or $run.head_branch -cne 'main' -or
     $run.head_repository.full_name -cne $repo -or $run.status -cne 'completed' -or $run.head_sha -notmatch '^[0-9a-f]{40}$') { throw 'Expected a completed main-branch Windows candidate run.' }
 $jobs = Get-Json @('api',"repos/$repo/actions/runs/$RunId/jobs?per_page=100")
-foreach ($name in @('Windows 安装包','Windows 安装与卸载验收','Windows 完整包界面与原生调用验收','Windows 用户词库实包恢复验收','Windows 真实 TSF 与权限隔离验收')) {
+foreach ($name in @('Windows 安装包','Windows 安装与卸载验收','Windows 完整包界面与原生调用验收','Windows 真实 TSF 与权限隔离验收')) {
     if (@($jobs.jobs | Where-Object { $_.name -ceq $name -and $_.conclusion -ceq 'success' }).Count -ne 1) { throw "Missing successful acceptance job: $name" }
 }
 $requireUpgrade = $Version -ne '0.124.1-beta.1'
+$remediatedJobs = @()
+if ($RecoveryRunId) {
+    $recoveryRun = Get-Json @('api',"repos/$repo/actions/runs/$RecoveryRunId")
+    if ($recoveryRun.name -cne 'Windows Dictionary Recovery' -or $recoveryRun.event -cne 'workflow_dispatch' -or $recoveryRun.head_repository.full_name -cne $repo -or $recoveryRun.head_branch -cne 'main' -or $recoveryRun.conclusion -cne 'success') { throw 'Expected a successful recovery run for the same verified package.' }
+    $remediatedJobs += 'Windows 用户词库实包恢复验收'
+} else {
+    if (@($jobs.jobs | Where-Object { $_.name -ceq 'Windows 用户词库实包恢复验收' -and $_.conclusion -ceq 'success' }).Count -ne 1) { throw 'Dictionary recovery acceptance is required.' }
+    $RecoveryRunId = $RunId
+}
 if ($UpgradeRunId) {
     $upgradeRun = Get-Json @('api',"repos/$repo/actions/runs/$UpgradeRunId")
     if (-not $requireUpgrade -or $upgradeRun.name -cne 'Windows Upgrade Acceptance' -or $upgradeRun.head_repository.full_name -cne $repo -or $upgradeRun.head_branch -cne 'main' -or $upgradeRun.conclusion -cne 'success') { throw 'Expected a successful independent cross-version upgrade acceptance.' }
-    if (@($jobs.jobs | Where-Object { $_.conclusion -notin @('success','skipped') -and $_.name -cne 'Windows 跨版本升级验收' }).Count) { throw 'Unresolved candidate acceptance failure.' }
+    $remediatedJobs += 'Windows 跨版本升级验收'
 } else {
-    if ($run.conclusion -cne 'success') { throw 'The candidate run failed.' }
     if ($requireUpgrade -and @($jobs.jobs | Where-Object { $_.name -ceq 'Windows 跨版本升级验收' -and $_.conclusion -ceq 'success' }).Count -ne 1) { throw 'Cross-version upgrade acceptance is required.' }
     $UpgradeRunId = $RunId
 }
+if ($run.conclusion -notin @('success','failure') -or @($jobs.jobs | Where-Object { $_.conclusion -notin @('success','skipped') -and $_.name -cnotin $remediatedJobs }).Count) { throw 'Unresolved candidate acceptance failure.' }
 $portableRun = Get-Json @('api',"repos/$repo/actions/runs/$PortableRunId")
 if ($portableRun.name -cne 'Windows Portable Acceptance' -or $portableRun.head_repository.full_name -cne $repo -or $portableRun.head_branch -cne 'main' -or $portableRun.conclusion -cne 'success') { throw 'Successful portable acceptance is required.' }
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $work = Join-Path $root "dist/public-$Version-$RunId"
 if (Test-Path -LiteralPath $work) { throw "Use a fresh candidate output directory; existing evidence is at $work" }
 New-Item -ItemType Directory -Path $work | Out-Null
-foreach ($artifact in @('Moodflow-Setup','Moodflow-Install-Smoke','Moodflow-Hub-UI','Moodflow-Dictionary-Recovery','Moodflow-TSF-E2E','stage-windows')) {
+foreach ($artifact in @('Moodflow-Setup','Moodflow-Install-Smoke','Moodflow-Hub-UI','Moodflow-TSF-E2E','stage-windows')) {
     Invoke-Gh @('run','download',"$RunId",'-R',$repo,'-n',$artifact,'-D',(Join-Path $work $artifact)) | Out-Host
 }
+Invoke-Gh @('run','download',"$RecoveryRunId",'-R',$repo,'-n','Moodflow-Dictionary-Recovery','-D',(Join-Path $work 'Moodflow-Dictionary-Recovery')) | Out-Host
 if ($requireUpgrade) {
     Invoke-Gh @('run','download',"$UpgradeRunId",'-R',$repo,'-n','Moodflow-Upgrade-Smoke','-D',(Join-Path $work 'Moodflow-Upgrade-Smoke')) | Out-Host
 }
@@ -69,7 +79,7 @@ try {
     $stream = $zip.GetEntry("Moodflow-$Version/moodflow_core.exe").Open()
     try { $coreHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)).ToLowerInvariant() } finally { $stream.Dispose() }
 } finally { $zip.Dispose() }
-if ($recovery.failure -or $recovery.coreSha256 -cne $coreHash -or @($recovery.checks).Count -ne $expectedRecovery.Count -or @($expectedRecovery | Where-Object { $_ -cnotin $recovery.checks }).Count) { throw 'Dictionary recovery receipt does not match the candidate.' }
+if ($recovery.failure -or "$($recovery.packageRun)" -cne "$RunId" -or $recovery.coreSha256 -cne $coreHash -or @($recovery.checks).Count -ne $expectedRecovery.Count -or @($expectedRecovery | Where-Object { $_ -cnotin $recovery.checks }).Count) { throw 'Dictionary recovery receipt does not match the candidate.' }
 $tokens = [ordered]@{ordinary='0:0';appcontainer='1:0';lpac='1:1'}
 foreach ($kind in $tokens.Keys) {
     $folder = Join-Path $work "Moodflow-TSF-E2E/tsf-e2e-$kind"
@@ -82,7 +92,7 @@ foreach ($kind in $tokens.Keys) {
 }
 $metadata = Get-Content -LiteralPath (Join-Path $dist 'latest.json') -Raw | ConvertFrom-Json
 if ($metadata.version -cne $Version -or $metadata.tag -cne $tag -or $metadata.sha256 -cne $distribution.setup.sha256 -or $metadata.size -ne $distribution.setup.size) { throw 'Published update metadata mismatch.' }
-$receipt = [ordered]@{version=$Version;sourceCommit=$run.head_sha;workflowRun=$RunId;portableRun=$PortableRunId;distribution=$distribution;installer=$install.tests;portable=$portableReceipt.checks;nativeUi=$ui.checks;dictionaryRecovery=$recovery;tsf=$tokens;signature='NotSigned'}
+$receipt = [ordered]@{version=$Version;sourceCommit=$run.head_sha;workflowRun=$RunId;portableRun=$PortableRunId;distribution=$distribution;installer=$install.tests;portable=$portableReceipt.checks;nativeUi=$ui.checks;dictionaryRecoveryRun=$RecoveryRunId;dictionaryRecovery=$recovery;tsf=$tokens;signature='NotSigned'}
 if ($requireUpgrade) {
     $upgrade = Get-Content -LiteralPath (Join-Path $work 'Moodflow-Upgrade-Smoke/windows-upgrade.json') -Raw | ConvertFrom-Json
     if ($upgrade.failure -or $upgrade.version -cne $Version -or $upgrade.setupSha256 -cne $distribution.setup.sha256 -or @($upgrade.checks).Count -ne 4) { throw 'Cross-version upgrade receipt does not match this candidate.' }

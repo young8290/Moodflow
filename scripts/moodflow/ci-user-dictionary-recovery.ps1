@@ -107,5 +107,6 @@ try {
     Stop-FixtureCore
     $dist=Join-Path $root 'dist'
     New-Item -ItemType Directory -Path $dist -Force | Out-Null
-    [ordered]@{coreSha256=$coreHash;checks=@($checks.ToArray());failure=$failure} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dist 'user-dictionary-recovery.json') -Encoding utf8
+    $packageRun=if ($env:MF_RECOVERY_PACKAGE_RUN) { $env:MF_RECOVERY_PACKAGE_RUN } else { $env:GITHUB_RUN_ID }
+    [ordered]@{packageRun=$packageRun;coreSha256=$coreHash;checks=@($checks.ToArray());failure=$failure} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dist 'user-dictionary-recovery.json') -Encoding utf8
 }
