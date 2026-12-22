@@ -8,6 +8,7 @@ import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { qrRows, verifyCaptureMedia } from './ci-hub-capture-media.mjs'
 import { verifyCaptureScroll } from './ci-hub-capture-scroll.mjs'
+import { verifyCaptureMonitor } from './ci-hub-capture-monitor.mjs'
 import { verifyCaptureAudio, verifyNoAudioDevice } from './ci-hub-capture-audio.mjs'
 import { verifyToolHotkeys } from './ci-hub-tool-hotkeys.mjs'
 import { verifyClipboard } from './ci-hub-clipboard.mjs'
@@ -20,7 +21,7 @@ export function nativeRequests(evaluate) {
   }
 }
 
-export async function verifyExtendedTools({ fixture, evaluate, page, passed, click, input, wait, command }) {
+export async function verifyExtendedTools({ fixture, evaluate, page, passed, click, input, wait, command, withWebview }) {
   assert(path.isAbsolute(fixture))
   const testDir = path.join(fixture, 'extended')
   await mkdir(testDir)
@@ -37,7 +38,7 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed, cli
   const sync = (method, payload) => call('sync_request', method, payload)
 
   if (process.env.MF_ACCEPTANCE_HOTKEYS === '1') {
-    await verifyToolHotkeys({ evaluate, page, passed, wait })
+    await verifyToolHotkeys({ evaluate, page, passed, wait, withWebview })
   }
 
   if (process.env.MF_ACCEPTANCE_CLIPBOARD === '1') {
@@ -203,6 +204,9 @@ $form.ShowDialog() | Out-Null
       }
       if (process.env.MF_ACCEPTANCE_CAPTURE_NO_AUDIO_DEVICE === '1') {
         await verifyNoAudioDevice({ capture, native, target, fixture, passed })
+      }
+      if (process.env.MF_ACCEPTANCE_CAPTURE_MONITOR === '1') {
+        await verifyCaptureMonitor({ capture, native, testDir, evaluate, passed })
       }
     } finally {
       child.kill()

@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
 
-export async function verifyToolHotkeys({ evaluate, page, passed, wait }) {
+export async function verifyToolHotkeys({ evaluate, page, passed, wait, withWebview }) {
   const invoke = (name, args = {}) => evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(name)},${JSON.stringify(args)})`)
   const set = (key, value) => invoke('settings_set', { key, value })
   const actions = [
@@ -47,6 +47,10 @@ try {
     await execFileAsync('powershell.exe', args, { windowsHide: true, timeout: 10000 })
   }
   try {
+    await invoke('open_window', { target: 'settings' })
+    await withWebview('settings', verifySettingsRecorder)
+    await passed('windows-settings-recorder-saves-rejects-duplicates-cancels-and-clears')
+
     for (const { action, pageSelector, code } of actions) {
       assert(baseline.has(action))
       const value = `ctrl+alt+shift+${code}`
@@ -77,6 +81,44 @@ try {
     for (const { action } of actions) {
       const key = baseline.get(action)
       if (key !== undefined) await set(`hotkey.${action}`, key)
+    }
+  }
+}
+
+async function verifySettingsRecorder({ evaluate, wait, command }) {
+  const invoke = (name, args) => `window.__TAURI_INTERNALS__.invoke(${JSON.stringify(name)},${JSON.stringify(args)})`
+  const get = (action) => invoke('settings_get', { key: `hotkey.${action}` })
+  const matches = (action, keys) => `${get(action)}.then(value=>value===${JSON.stringify(keys)})`
+  const combo = 'ctrl+alt+shift+x'
+  async function record(action, key, code, modifiers = 0) {
+    const selector = JSON.stringify(`#hk-${action}`)
+    await evaluate(`(() => { const button=document.querySelector(${selector}); button.focus(); button.click() })()`)
+    await wait(`document.querySelector(${selector}).classList.contains('recording')`, `${action} recorder did not start`)
+    for (const type of ['rawKeyDown', 'keyUp']) {
+      await command('Input.dispatchKeyEvent', { type, key, code, modifiers })
+    }
+    await wait(`!document.querySelector(${selector}).classList.contains('recording')`, `${action} recorder did not leave recording mode`)
+  }
+  try {
+    await evaluate(`document.querySelectorAll('nav.nav > button')[2].click()`)
+    await wait(`document.querySelector('#hk-capture') && Array.from(document.querySelectorAll('[data-group=widget] input')).some(input=>!input.disabled)`, 'General settings did not load')
+    const library = await evaluate(get('library'))
+    const original = await evaluate(get('capture'))
+    assert.notEqual(original, combo)
+    await record('capture', 'X', 'KeyX', 11)
+    await wait(matches('capture', combo), 'Capture shortcut recorded by Settings was not persisted')
+    await wait(`document.querySelector('[data-key="hotkey.capture"] .clear') && document.querySelector('.s-saved')`, 'Settings did not show the saved shortcut')
+    await record('library', 'X', 'KeyX', 11)
+    await wait(`document.querySelector('[data-key="hotkey.library"] .problem[role=alert]')?.textContent.trim()`, 'Settings did not report the duplicate shortcut')
+    assert.equal(await evaluate(get('library')), library)
+    await record('capture', 'Escape', 'Escape')
+    assert.equal(await evaluate(get('capture')), combo)
+    await evaluate(`document.querySelector('[data-key="hotkey.capture"] .clear').click()`)
+    await wait(matches('capture', ''), 'Clearing the shortcut in Settings did not persist')
+    await wait(`!document.querySelector('[data-key="hotkey.capture"] .clear')`, 'Settings still displays a shortcut after clearing')
+  } finally {
+    try { await evaluate(invoke('plugin:window|close', { label: 'settings' })) } catch (error) {
+      if (!/settings WebView closed|Execution context was destroyed/.test(error.message)) throw error
     }
   }
 }

@@ -18,14 +18,12 @@ assert(Number.isInteger(port) && port > 1024 && port < 65536)
 assert(path.isAbsolute(reportPath))
 const report = { checks: [], failure: null }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-let socket
+let dashboard
 let mfpServer
 let mfpClient
-let nextId = 0
-const pending = new Map()
 const exceptions = []
 
-async function target() {
+async function target(section) {
   const start = Date.now()
   while (Date.now() - start < 60000) {
     try {
@@ -33,7 +31,7 @@ async function target() {
       assert(response.ok, `CDP discovery returned HTTP ${response.status}`)
       const targets = await response.json()
       report.targets = targets.slice(0, 12).map((item) => ({ type: item.type, url: item.url?.split(/[?#]/)[0] }))
-      const found = targets.find((item) => ['page', 'webview'].includes(item.type) && item.url.includes('/dashboard/'))
+      const found = targets.find((item) => ['page', 'webview'].includes(item.type) && new URL(item.url).pathname.startsWith(`/${section}/`))
       if (found) {
         const url = new URL(found.webSocketDebuggerUrl)
         assert(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname), 'CDP must remain on loopback')
@@ -44,10 +42,12 @@ async function target() {
     } catch (error) { report.connectionError = String(error.message).slice(0, 300) }
     await sleep(250)
   }
-  throw new Error('Packaged Hub did not expose its dashboard WebView')
+  throw new Error(`Packaged Hub did not expose its ${section} WebView`)
 }
-async function connect() {
-  socket = new WebSocket(await target())
+async function connectWebview(section) {
+  const socket = new WebSocket(await target(section))
+  const pending = new Map()
+  let nextId = 0
   await new Promise((resolve, reject) => {
     socket.addEventListener('open', resolve, { once: true })
     socket.addEventListener('error', reject, { once: true })
@@ -63,23 +63,37 @@ async function connect() {
     if (message.error) receiver.reject(new Error(message.error.message))
     else receiver.resolve(message.result)
   })
-  await command('Runtime.enable')
-  await command('Page.enable')
+  socket.addEventListener('close', () => {
+    for (const item of pending.values()) { clearTimeout(item.timer); item.reject(new Error(`${section} WebView closed`)) }
+    pending.clear()
+  }, { once: true })
+  function send(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      if (socket.readyState !== WebSocket.OPEN) return reject(new Error(`${section} WebView closed`))
+      const id = ++nextId
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error(`CDP timeout: ${method}`)) }, 15000)
+      pending.set(id, { resolve, reject, timer })
+      socket.send(JSON.stringify({ id, method, params }))
+    })
+  }
+  try {
+    await send('Runtime.enable')
+    await send('Page.enable')
+    return { send, close: () => socket.close(), isOpen: () => socket.readyState === WebSocket.OPEN }
+  } catch (error) {
+    socket.close()
+    throw error
+  }
 }
-function command(method, params = {}) {
-  return new Promise((resolve, reject) => {
-    const id = ++nextId
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`CDP timeout: ${method}`)) }, 15000)
-    pending.set(id, { resolve, reject, timer })
-    socket.send(JSON.stringify({ id, method, params }))
-  })
-}
-async function evaluate(expression) {
-  const reply = await command('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+const command = (method, params) => dashboard.send(method, params)
+const evaluate = (expression) => evaluateIn(command, expression)
+async function evaluateIn(send, expression) {
+  const reply = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
   if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception?.description ?? reply.exceptionDetails.text)
   return reply.result.value
 }
-async function wait(expression, stage, timeout = 20000) {
+const wait = (expression, stage, timeout) => waitIn(evaluate, expression, stage, timeout)
+async function waitIn(evaluate, expression, stage, timeout = 20000) {
   const start = Date.now()
   while (Date.now() - start < timeout) {
     try {
@@ -90,6 +104,17 @@ async function wait(expression, stage, timeout = 20000) {
     await sleep(200)
   }
   throw new Error(stage)
+}
+async function withWebview(section, run) {
+  const view = await connectWebview(section)
+  const evaluate = (expression) => evaluateIn(view.send, expression)
+  const wait = (expression, stage, timeout) => waitIn(evaluate, expression, stage, timeout)
+  try {
+    await wait('window.__TAURI_INTERNALS__ && document.querySelector("nav.nav")', `${section} WebView did not initialize`)
+    await run({ evaluate, wait, command: view.send })
+  } finally {
+    view.close()
+  }
 }
 async function click(selector) {
   await wait(`document.querySelector(${JSON.stringify(selector)}) && !document.querySelector(${JSON.stringify(selector)}).disabled`, `Missing enabled control: ${selector}`)
@@ -214,7 +239,7 @@ async function verifyDashboard() {
   const windows = await discovery.json()
   assert(!windows.some((item) => /\/(widget|cards)\//.test(item.url ?? '')), 'Background wake opened floating windows during onboarding')
   await passed('background-wake-keeps-onboarding')
-  if (extendedFixture) await verifyExtendedTools({ fixture: extendedFixture, evaluate, page, passed, click, input, wait, command })
+  if (extendedFixture) await verifyExtendedTools({ fixture: extendedFixture, evaluate, page, passed, click, input, wait, command, withWebview })
   if (mfpPortText) {
     assert(mfpClient && !mfpClient.destroyed,'Packaged Hub did not connect to the MFP fixture')
     await page(0,'.d-head')
@@ -230,7 +255,7 @@ async function verifyDashboard() {
 try {
   await mkdir(path.dirname(reportPath), { recursive: true })
   if (mfpPortText) await startMfpFixture()
-  await connect()
+  dashboard = await connectWebview('dashboard')
   await wait(`window.__TAURI_INTERNALS__ && document.querySelector('nav.nav')`, 'Actual Tauri bridge did not initialize')
   if (dataRecovery) {
     await verifyDataRecovery({ fixture: fixtureOrMfpPort, stage: recoveryStage, evaluate, passed, wait })
@@ -239,7 +264,7 @@ try {
   }
 } catch (error) {
   report.failure = String(error.message ?? error).slice(0, 1500)
-  if (socket?.readyState === WebSocket.OPEN) {
+  if (dashboard?.isOpen()) {
     try {
       report.alerts = await evaluate(`Array.from(document.querySelectorAll('main.page [role=alert]')).map(e=>e.textContent.trim().slice(0,300))`)
     } catch { /* Preserve the original error if the WebView has gone away. */ }
@@ -247,8 +272,7 @@ try {
   process.exitCode = 1
 } finally {
   await writeFile(reportPath, JSON.stringify(report, null, 2))
-  for (const item of pending.values()) { clearTimeout(item.timer); item.reject(new Error('Test finished')) }
-  socket?.close()
+  dashboard?.close()
   mfpClient?.destroy()
   mfpServer?.close()
 }
