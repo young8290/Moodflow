@@ -52,18 +52,24 @@ function Start-Owned([string]$Name,[string[]]$Arguments) {
 $core=$null
 $hub=$null
 $wake=$null
+$cold=@()
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'dist') | Out-Null
 try {
-    $core=Start-Owned 'moodflow_core.exe' @()
-    $hub=Start-Owned 'moodflow_hub.exe' @('--open','dashboard')
-    $deadline=[DateTime]::UtcNow.AddSeconds(10)
+    # Exercise cold single-instance contention before the first WebView exists.
+    # Any one of the launches may become primary; the explicit dashboard request
+    # must reach it even when a background launch wins the race.
+    $cold+=Start-Owned 'moodflow_hub.exe' @('--open','dashboard')
+    1..3 | ForEach-Object { $cold+=Start-Owned 'moodflow_hub.exe' @('--background') }
+    $deadline=[DateTime]::UtcNow.AddSeconds(35)
     do {
-        $hub.Refresh()
-        if ($hub.HasExited) { throw 'The owned Hub exited during native window creation.' }
-        if ($hub.MainWindowHandle -ne [IntPtr]::Zero) { break }
-        Start-Sleep -Milliseconds 50
+        foreach($process in $cold) { $process.Refresh() }
+        $alive=@($cold | Where-Object { -not $_.HasExited })
+        if ($alive.Count -eq 1 -and $alive[0].MainWindowHandle -ne [IntPtr]::Zero) { $hub=$alive[0]; break }
+        if ($alive.Count -eq 0) { throw 'All cold Hub launches exited.' }
+        Start-Sleep -Milliseconds 100
     } while ([DateTime]::UtcNow -lt $deadline)
-    if ($hub.MainWindowHandle -eq [IntPtr]::Zero) { throw 'The owned Hub did not create its native window.' }
+    if ($null -eq $hub -or @($cold | Where-Object { $_.Id -ne $hub.Id -and $_.ExitCode -ne 0 }).Count) { throw 'Cold Hub launches did not converge to one primary.' }
+    $core=Start-Owned 'moodflow_core.exe' @()
     $wake=Start-Owned 'moodflow_hub.exe' @('--background')
     $testArgs = @($port,(Join-Path $root 'dist/hub-ui-smoke.json'))
     if ($Extended) { $testArgs += $fixture }
@@ -163,7 +169,7 @@ target_link_libraries(hub_stack PRIVATE dbghelp psapi)
         backgroundWakeExited=($null -ne $wake -and $wake.HasExited)
         backgroundWakeExitCode=$(if ($null -ne $wake -and $wake.HasExited) { $wake.ExitCode } else { $null })
     } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'dist/hub-ui-processes.json') -Encoding utf8
-    foreach ($process in @($wake,$hub,$core)) {
+    foreach ($process in (@($wake,$core)+$cold)) {
         if ($null -ne $process) {
             try {
                 if (-not $process.HasExited) { $process.Kill($true); $process.WaitForExit(10000) | Out-Null }
