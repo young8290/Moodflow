@@ -6,6 +6,10 @@ on:
         description: "Moodflow Package run containing the verified portable ZIP"
         type: string
         required: true
+      notepad:
+        description: 'Type and save a Wubi character in the real Windows Notepad'
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -38,7 +42,9 @@ jobs:
       - name: 实际启动和停止便携程序
         shell: pwsh
         working-directory: Moodflow
-        run: ./scripts/moodflow/ci-portable-smoke.ps1 -Dist dist
+        env:
+          TEST_NOTEPAD: ${{ inputs.notepad && '1' || '0' }}
+        run: ./scripts/moodflow/ci-portable-smoke.ps1 -Dist dist -Notepad:($env:TEST_NOTEPAD -eq '1')
       - uses: actions/upload-artifact@v4
         if: always()
         with:
