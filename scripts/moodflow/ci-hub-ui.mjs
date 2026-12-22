@@ -188,7 +188,7 @@ try {
   const windows = await discovery.json()
   assert(!windows.some((item) => /\/(widget|cards)\//.test(item.url ?? '')), 'Background wake opened floating windows during onboarding')
   await passed('background-wake-keeps-onboarding')
-  if (extendedFixture) await verifyExtendedTools({ fixture: extendedFixture, evaluate, page, passed })
+  if (extendedFixture) await verifyExtendedTools({ fixture: extendedFixture, evaluate, page, passed, click, wait, command })
 } catch (error) {
   report.failure = String(error.message ?? error).slice(0, 1500)
   if (socket?.readyState === WebSocket.OPEN) {
