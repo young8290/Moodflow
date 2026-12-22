@@ -1,0 +1,21 @@
+name: Windows Public Update Check
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 验证公开下载后的设置端发现新版本
+        shell: pwsh
+        run: ./scripts/moodflow/ci-public-update-check.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Moodflow-Public-Update-Check
+          path: dist/public-update-check.json
+          if-no-files-found: error
