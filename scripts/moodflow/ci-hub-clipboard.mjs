@@ -5,11 +5,23 @@ import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
 async function useClipboard(script) {
-  const code = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Windows.Forms; ${script}`
+  const code = `$ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
+Add-Type -AssemblyName System.Windows.Forms
+for ($attempt=0; $attempt -lt 20; $attempt++) {
+  try { ${script}; exit 0 } catch {
+    if ($attempt -eq 19) { throw }
+    Start-Sleep -Milliseconds 100
+  }
+}`
   const encoded = Buffer.from(code, 'utf16le').toString('base64')
   const args = ['-NoProfile', '-NonInteractive', '-STA', '-EncodedCommand', encoded]
-  const result = await execFileAsync('powershell.exe', args, { windowsHide: true, timeout: 8000 })
-  return result.stdout.trim()
+  try {
+    const result = await execFileAsync('powershell.exe', args, { windowsHide: true, timeout: 8000 })
+    return result.stdout.trim()
+  } catch (error) {
+    throw new Error(`Synthetic Windows clipboard operation failed (${error.code ?? 'unknown'}): ${String(error.stderr ?? '').slice(0, 300)}`)
+  }
 }
 
 export async function verifyClipboard({ call, page, passed, click, input, wait }) {
@@ -17,7 +29,7 @@ export async function verifyClipboard({ call, page, passed, click, input, wait }
   const link = 'https://example.invalid/moodflow-fixture'
   const ime = (method, payload) => call('ime_tools', method, payload)
   const stage = async (text) => {
-    await useClipboard(`[Windows.Forms.Clipboard]::SetText('${text}')`)
+    await useClipboard(`[Windows.Forms.Clipboard]::SetDataObject('${text}', $true, 10, 80)`)
     const payload = JSON.stringify({ method: 'clipboard.list', payload: '{}' })
     await wait(`window.__TAURI_INTERNALS__.invoke('ime_tools',${payload}).then(JSON.parse).then(value=>value.entries.some(item=>item.text===${JSON.stringify(text)}))`, 'Windows clipboard update did not reach the input core')
   }
@@ -51,6 +63,6 @@ export async function verifyClipboard({ call, page, passed, click, input, wait }
     assert(!(await ime('clipboard.list')).entries.some((item) => item.id === plain.id))
     await passed('clipboard-search-pin-copy-buffer-clear-and-remove')
   } finally {
-    await useClipboard(`[Windows.Forms.Clipboard]::Clear()`)
+    await useClipboard(`[Windows.Forms.Clipboard]::Clear()`).catch(() => {})
   }
 }
