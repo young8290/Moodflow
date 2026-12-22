@@ -9,6 +9,7 @@ import { promisify } from 'node:util'
 import { qrRows, verifyCaptureMedia } from './ci-hub-capture-media.mjs'
 import { verifyCaptureScroll } from './ci-hub-capture-scroll.mjs'
 import { verifyCaptureAudio } from './ci-hub-capture-audio.mjs'
+import { verifyToolHotkeys } from './ci-hub-tool-hotkeys.mjs'
 import { verifyClipboard } from './ci-hub-clipboard.mjs'
 
 const execFileAsync = promisify(execFile)
@@ -34,6 +35,10 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed, cli
   const workspace = (method, payload) => call('workspace_request', method, payload)
   const vault = (method, payload) => call('vault_request', method, payload)
   const sync = (method, payload) => call('sync_request', method, payload)
+
+  if (process.env.MF_ACCEPTANCE_HOTKEYS === '1') {
+    await verifyToolHotkeys({ evaluate, page, passed, wait })
+  }
 
   if (process.env.MF_ACCEPTANCE_CLIPBOARD === '1') {
     await verifyClipboard({ call, evaluate, page, passed, click, input, wait })
