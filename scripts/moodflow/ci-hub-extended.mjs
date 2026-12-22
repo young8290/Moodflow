@@ -78,7 +78,26 @@ $form.ShowDialog() | Out-Null
       assert(Number.isSafeInteger(hwnd) && hwnd>0,`Synthetic capture window did not open: ${diagnostics}`)
       const {ocr_available:ocrAvailable}=await capture('targets')
       const target={kind:'window',hwnd,pid:child.pid}
-      const {asset}=await capture('start',{request:{operation:'screenshot',target}})
+      const request={operation:'screenshot',target}
+      const result=await native('capture_request','start',{request})
+      if (!result.ok) {
+        // Separate a worker/OS failure from a failure in the Hub supervision path.
+        const executable=path.join(fixture,'bin','moodflow-capture.exe')
+        const probe=spawn(executable,[],{windowsHide:true,stdio:['pipe','pipe','ignore']})
+        const completion=new Promise((resolve,reject)=>{
+          probe.once('error',reject)
+          probe.once('close',resolve)
+        })
+        let output=''
+        probe.stdout.on('data',data=>{ output=(output+data.toString()).slice(-1000) })
+        probe.stdin.on('error',()=>{})
+        probe.stdin.write(JSON.stringify({...request,output:path.join(testDir,'native-probe.png')})+'\n')
+        const timer=setTimeout(()=>probe.kill(),12000)
+        try { await completion } finally { clearTimeout(timer); probe.stdin.destroy() }
+        const diagnostic=JSON.parse(output)
+        assert.fail(`Hub screenshot returned ${result.code}; packaged worker returned ${diagnostic.ok?'success':diagnostic.error}`)
+      }
+      const {asset}=result.value
       assert.equal(asset.extension,'png')
       const screenshot=path.join(testDir,'synthetic.png')
       assert((await capture('export',{id:asset.id,path:screenshot})).exported)
