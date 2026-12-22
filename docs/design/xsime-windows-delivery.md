@@ -14,7 +14,7 @@
 | 资料库与文献 | Markdown 未知字段保留、笔记和资源、全文搜索、revision、CSL JSON／BibTeX、七种引用格式、明确同意后的 Crossref DOI 查询 | 原生保存重载、Markdown 与 BibTeX 导入导出、revision 冲突通过；10,000 文件搜索指标及公开 DOI 冒烟通过；系统文件选择待验 |
 | 离线词典 | CC-CEDICT 125,394 条、繁简中英文反查、缺词提示、有界查询、明确暂存 Buffer | 完整包 Windows CI 返回 China；索引、源哈希、署名和 CC BY-SA 4.0 随包验证 |
 | 密码库 | Argon2id／XChaCha20-Poly1305／DPAPI、自动锁定、限时显露、TOTP、敏感剪贴板、独立新密钥加密备份 | 公网包由加密备份恢复到独立资料目录并重新解锁通过；18 组 TOTP、隔离系统剪贴板测试通过；E 安全评审与不同 Windows 用户恢复待验 |
-| 捕获 | WGC／DXGI、区域／延时／滚动、标注、钉图、OCR／二维码、H.264／GIF、可选系统声音回环 | 公网包通过单窗口 WGC、滚动拼接、OCR／二维码、编辑、录制导出和系统声音回环；多屏 DPI、RDP、锁屏睡眠待验 |
+| 捕获 | WGC／DXGI、区域／延时／滚动、标注、钉图、OCR／二维码、H.264／GIF、可选系统声音回环 | 公网包通过单显示器像素裁剪、单窗口 WGC、滚动拼接、OCR／二维码、编辑、录制导出和系统声音回环；多屏 DPI、RDP、锁屏睡眠待验 |
 | 工作区 | AI 聊天、本地备注、只写外部收件、只写 MCP 接口、DPAPI、ConPTY 与 Job 限制、OSC52 拒收 | 发布包本地备注、PowerShell 运行及切页继续、MCP HTTP 只写收件通过；第三方 MCP 客户端及在线模型待验 |
 | 同步 | 文件夹／HTTPS WebDAV、强 ETag 与 CAS、端到端加密、冲突副本、删除标记；独立加密密码备份每次另选 | 公网包通过双资料目录的离线冲突、延迟下载、删除传播和备份选入，以及隔离 HTTPS WebDAV 认证、强 ETag 和重试；两台设备与自选账号待验 |
 | 文字与公式 | 生成、改写、问答、翻译、作诗、图片提示词、LaTeX、文献来源；精确模型、逐次同意、撤销、隐私和危机闸门 | 真实包离线公式与默认不联网通过；网关、图片规整及来源校验通过；收费模型与实际图片流程待验 |
@@ -33,6 +33,8 @@
 | `Moodflow-Portable-0.124.1-beta.5.zip` | 58,026,651 | `8b6947a3d1bea8feb980d0605f6282e5132bb62acc20c501286f30dce2f9c20b` |
 
 签名前中转包和验收原始报告位于 `dist/public-0.124.1-beta.5-51084073986/`。两份公开下载与构建哈希一致。[公网扩展验收](https://github.com/young8290/Moodflow/actions/runs/51091125474)、[设置端发现新版](https://github.com/young8290/Moodflow/actions/runs/51091126961) 和 [便携启动器从 beta.4 原地升级](https://github.com/young8290/Moodflow/actions/runs/51091125048) 均通过。公开测试版未签名。
+
+同一公开 ZIP 新增设置页快捷键录制、单显示器精确裁剪、系统记事本五笔／拼音／中英输入和 Edge 双文本框拼音的运行证据。[捕获与设置报告](https://github.com/young8290/Moodflow/releases/download/v0.124.1-beta.5/capture-monitor-settings-acceptance.json) · [记事本与 Edge 报告](https://github.com/young8290/Moodflow/releases/download/v0.124.1-beta.5/windows-host-input-acceptance.json)
 
 [0.124.1-beta.4](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.4) 已发布，源码 `66bbdc3a7d524e3720dc59a0507b6bf961dd9fdd`。Buffer 浮窗可直达资料库、离线词典、文字与公式。截图兼容修复按运行环境探测可选 WGC 属性。早期实包在隔离 Windows 上出现窗口捕获失败，修复后 [51027506746](https://github.com/young8290/Moodflow/actions/runs/51027506746) 通过实际截图、PNG 导出与离线 OCR，十七项界面与原生验收均通过。六阶段安装卸载、从 beta.3 原地升级保留资料、三类真实 TSF 宿主及 [便携运行](https://github.com/young8290/Moodflow/actions/runs/51033504649) 同时通过。可选属性的系统版本要求见 [Microsoft WGC 文档](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.graphicscapturesession.includesecondarywindows?view=winrt-26100)。
 

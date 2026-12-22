@@ -31,7 +31,7 @@
 
 | 项目 | 操作与通过条件 | 当前记录 |
 |---|---|---|
-| 普通输入 | 在记事本、Word、浏览器与企业微信输入五笔、拼音、中英标点及长文；切换方案和输入法后内容完整 | 实包在记事本通过五笔、拼音、中英切换和标点；浏览器、Word、企业微信、长文和物理按键待验 |
+| 普通输入 | 在记事本、Word、浏览器与企业微信输入五笔、拼音、中英标点及长文；切换方案和输入法后内容完整 | 实包在记事本通过五笔、拼音、中英切换和标点，在 Edge 通过拼音及双输入框切换；Word、企业微信、长文和物理按键待验 |
 | Buffer 目标 | 在同应用两个输入框间切换、失焦、切换输入法、打开密码框；旧 Buffer 不向新目标投递。拒收保留正文，未知结果停住，不自动重发 | 三令牌合成 Rich Edit 原始回执通过；第三方真实应用补验待完成 |
 | 队列与并击 | 短按发送一块，长按冻结队列；松键、取消、失焦能停止；二三候选与翻页遵循配置。并击不丢键、不吞普通组合键 | 待实际键盘验收 |
 | 入口与设置 | 清空、修改并重新注册全局剪贴板、截图、资料库、文字工具快捷键；冲突可见，清空后停止响应 | 实包验证设置页录制、重复提醒、取消和清除，以及四个全局快捷键改绑后的页面导航、注册冲突状态、释放后重新注册和清空失效 |
@@ -90,3 +90,5 @@ beta.5 在 Windows 11 build 26300 的隔离便携资料目录通过系统声音�
 beta.5 的 Windows 隔离作业使用实际设置 WebView 录制快捷键，核对保存、重复组合提示、Esc 取消和清除。显示器裁剪使用四块合成色，导出 110×101 的 PNG，逐像素核对四色交界，确认越界裁剪被拒且没有新增媒体。首次运行读到了白色背景，调整测试窗口的层级并等待桌面实际绘制后，同一 ZIP 复验通过 36 项界面与原生检查及 12 项资料恢复与 HTTPS WebDAV 检查。[首次作业](https://github.com/young8290/Moodflow/actions/runs/51097566176) · [复验作业](https://github.com/young8290/Moodflow/actions/runs/51098026251) · [公开验收报告](https://github.com/young8290/Moodflow/releases/download/v0.124.1-beta.5/capture-monitor-settings-acceptance.json)
 
 beta.5 在 Windows Server 2022 的系统记事本中通过八项便携与输入验收。测试启动已校验 ZIP，选择实际已注册的 Moodflow 输入法，通过 Windows 键盘事件输入五笔「王」，切换到拼音后输入「你好，」，再切换中英模式追加半角 `abc,`。每个阶段均用 Ctrl+S 保存并从磁盘回读合成文件核对正文。便携停止、双架构注销、保留资料和重启同样通过。[记事本作业](https://github.com/young8290/Moodflow/actions/runs/51099138078) · [公开验收报告](https://github.com/young8290/Moodflow/releases/download/v0.124.1-beta.5/notepad-input-modes-acceptance.json)
+
+同一 beta.5 ZIP 在 Edge 独立资料目录加载本地合成页面，通过 Windows 键盘事件向第一个文本框提交拼音，按 Tab 切到第二框再提交，核对两个框各自保留一份正确正文。DevTools 只读取本地页面的焦点与输入值。记事本、Edge 和便携运行合计十项通过。[实包作业](https://github.com/young8290/Moodflow/actions/runs/51099738002) · [公开验收报告](https://github.com/young8290/Moodflow/releases/download/v0.124.1-beta.5/windows-host-input-acceptance.json)
