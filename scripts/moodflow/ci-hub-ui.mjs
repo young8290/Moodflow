@@ -233,7 +233,7 @@ try {
   await connect()
   await wait(`window.__TAURI_INTERNALS__ && document.querySelector('nav.nav')`, 'Actual Tauri bridge did not initialize')
   if (dataRecovery) {
-    await verifyDataRecovery({ fixture: fixtureOrMfpPort, stage: recoveryStage, evaluate, passed })
+    await verifyDataRecovery({ fixture: fixtureOrMfpPort, stage: recoveryStage, evaluate, passed, wait })
   } else {
     await verifyDashboard()
   }

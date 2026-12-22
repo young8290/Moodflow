@@ -1,6 +1,6 @@
 // Real packaged commands across two independent Hub data roots, using synthetic data.
 import assert from 'node:assert/strict'
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { nativeRequests } from './ci-hub-extended.mjs'
 
@@ -12,13 +12,21 @@ const password = 'Synthetic entry password for recovery 93!'
 const backupRecovery = 'Synthetic-only vault backup recovery 43517!'
 const syncConsent = { consent: true, confirm: true, recovery: 'Synthetic-only sync recovery 44586!' }
 
-export async function verifyDataRecovery({ fixture, stage, evaluate, passed }) {
+export async function verifyDataRecovery({ fixture, stage, evaluate, passed, wait }) {
   assert(path.isAbsolute(fixture))
   const backup = path.join(fixture, 'exported.mfvbackup')
   const destination = path.join(fixture, 'shared-sync')
+  const objects = path.join(destination, 'MoodflowSync-v1', 'objects')
   const profile = { target: { kind: 'folder', path: destination }, encrypted: true }
   const idFile = path.join(fixture, 'document-id')
   const native = nativeRequests(evaluate)
+
+  // The core publishes its real tools policy after the WebView can render.
+  await wait(
+    `window.__TAURI_INTERNALS__.invoke('sync_request',{method:'status',payload:'{}'}).then(()=>true,()=>false)`,
+    'Packaged core did not authorize native tools after startup',
+    40000,
+  )
 
   async function call(tool, method, payload) {
     const result = await native(`${tool}_request`, method, payload)
@@ -54,10 +62,10 @@ export async function verifyDataRecovery({ fixture, stage, evaluate, passed }) {
     const note = await library('save', { document, expectedRevision: null })
     await writeFile(idFile, note.metadata.id)
     assert.equal((await run()).uploaded, 1, 'The default run must upload the note and exclude the staged vault backup')
-    const objects = path.join(destination, 'MoodflowSync-v1', 'objects')
     const files = await readdir(objects)
     assert.equal(files.length, 1)
     assert(!(await readFile(path.join(objects, files[0]))).includes(Buffer.from(original)))
+    await writeFile(path.join(fixture, 'initial-object-name'), files[0])
     assert.equal((await run({ include_vault: true })).uploaded, 1)
     await passed('sync-default-omits-staged-vault-backup-explicit-run-publishes-it')
     return
@@ -76,8 +84,21 @@ export async function verifyDataRecovery({ fixture, stage, evaluate, passed }) {
       assert.equal((await vault('status')).exists, false)
       assert.equal((await sync('status')).profile, null)
       await sync('save', { profile, revision: null })
+      const unavailable = path.join(fixture, 'pending-download.mfsync')
+      const objectName = await readFile(path.join(fixture, 'initial-object-name'), 'utf8')
+      assert.match(objectName, /^[a-f0-9]{64}\.mfsync$/)
+      const object = path.join(objects, objectName)
+      await rename(object, unavailable)
+      try {
+        const deferred = await run()
+        assert(deferred.deferred > 0 && deferred.downloaded === 0 && deferred.deleted === 0)
+        await rejected('library', 'get', { id }, 'library.operation')
+      } finally {
+        await rename(unavailable, object)
+      }
       assert.equal((await run()).downloaded, 1)
       assert.equal((await get()).body, original)
+      await passed('sync-unavailable-object-is-deferred-then-downloads-without-deletion')
       assert.equal((await sync('backup_list')).items.length, 0)
       assert.equal((await run({ include_vault: true })).downloaded, 1)
       const copies = (await sync('backup_list')).items
@@ -97,6 +118,11 @@ export async function verifyDataRecovery({ fixture, stage, evaluate, passed }) {
       assert.equal((await vault('status')).exists, false)
       const restore = { ...transfer, master, fingerprint: preview.fingerprint }
       assert.equal((await vault('restore', restore)).count, 1)
+      const [source, target] = await Promise.all(['a', 'b'].map(async (name) => {
+        const bytes = await readFile(path.join(fixture, `profile-${name}`, 'vault', 'vault.mfv'), 'utf8')
+        return JSON.parse(bytes)
+      }))
+      assert(source.id && target.id && source.id !== target.id, 'Recovery did not create a new vault identity')
       await rejected('vault', 'restore', restore, 'vault.conflict')
       await vault('lock')
       assert.equal((await vault('status')).unlocked, false)
