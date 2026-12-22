@@ -25,6 +25,15 @@
 
 ## Windows 公开测试版
 
+[0.124.1-beta.2](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.2) 已发布，源码 `a39d3750f46d4e6f767149e9a7ef0fdbf3c4c2db`，设置端 `1c95a0af6d931e31803e6b83daa230d89d6f2e5f`。构建 [50958590037](https://github.com/young8290/Moodflow/actions/runs/50958590037) 的安装包、六阶段安装卸载、十项原生界面和三类 TSF 宿主成功。其初次跨版本验收因以隐藏窗口方式启动 quiet 向导而超时，保留失败记录；改为正常窗口方式重验同一 SHA-256 安装包 [50962539904](https://github.com/young8290/Moodflow/actions/runs/50962539904)，四项全部通过，无需重启。便携验收 [50961903200](https://github.com/young8290/Moodflow/actions/runs/50961903200) 全部通过。设置程序 [50958547196](https://github.com/young8290/moodflow-setting/actions/runs/50958547196) 1,466 项通过、5 项明确忽略；公开客户端在线检查 [50963519128](https://github.com/young8290/Moodflow/actions/runs/50963519128) 验证 beta.1 发现 beta.2、beta.2 已是最新。
+
+| 最新公开发行资产 | 字节 | SHA-256 |
+|---|---:|---|
+| `Moodflow-Setup-0.124.1-beta.2.exe` | 49,613,162 | `d1e06218909ffc734697c88b6797ea4d895b4110aad3ddccb3c74829507438e6` |
+| `Moodflow-Portable-0.124.1-beta.2.zip` | 58,020,620 | `fc0e5a6a2f55fac1533a7fdc071e2d5987a26b50ca1b7e00ac336c8f151f7ce5` |
+
+两个资产的 GitHub 上传摘要及公网重新下载结果均匹配；原始报告和中转包位于 `dist/public-0.124.1-beta.2-50958590037/`。公开插件目录 [moodflow-plugins](https://github.com/young8290/moodflow-plugins) 已建立，初始审核流程 [50959359615](https://github.com/young8290/moodflow-plugins/actions/runs/50959359615) 通过，正式市场签名密钥及首批插件待配置。
+
 [0.124.1-beta.1](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.1) 已公开发布。源码固定为 `4328cdb9eb82bf21b8be8fdce4ae51bea4b5546d`。构建及安装、界面、三类 TSF 宿主验收见 [50518432636](https://github.com/young8290/Moodflow/actions/runs/50518432636)，实际便携启动/停止/重启验收见 [50522015165](https://github.com/young8290/Moodflow/actions/runs/50522015165)。GitHub 上传摘要和发布后未认证的公网下载均与实测产物一致。
 
 | 公开发行资产 | 字节 | SHA-256 |
