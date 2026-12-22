@@ -7,6 +7,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { qrRows, verifyCaptureMedia } from './ci-hub-capture-media.mjs'
+import { verifyCaptureScroll } from './ci-hub-capture-scroll.mjs'
 import { verifyClipboard } from './ci-hub-clipboard.mjs'
 
 const execFileAsync = promisify(execFile)
@@ -187,6 +188,9 @@ $form.ShowDialog() | Out-Null
       await passed('capture-packaged-window-screenshot-export-and-ocr')
       if (media) {
         await verifyCaptureMedia({ capture, native, target, testDir, evaluate, passed, click, wait, command, asset })
+      }
+      if (process.env.MF_ACCEPTANCE_CAPTURE_SCROLL === '1') {
+        await verifyCaptureScroll({ capture, native, target, testDir, evaluate, passed, wait, fixture })
       }
     } finally {
       child.kill()
