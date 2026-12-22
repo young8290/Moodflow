@@ -83,7 +83,7 @@ async function wait(expression, stage, timeout = 20000) {
   const start = Date.now()
   while (Date.now() - start < timeout) {
     try {
-      if (await evaluate(`Boolean(${expression})`)) return
+      if (await evaluate(`(async()=>Boolean(await (${expression})))()`)) return
     } catch (error) {
       if (!/Cannot find context|Execution context was destroyed|Inspected target navigated/.test(error.message)) throw error
     }
