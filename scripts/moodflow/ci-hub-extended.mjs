@@ -48,6 +48,14 @@ $label.TextAlign=[Drawing.ContentAlignment]::MiddleCenter
 $label.Dock=[Windows.Forms.DockStyle]::Fill
 $form.BackColor=[Drawing.Color]::White
 $form.Controls.Add($label)
+$swatch=[Windows.Forms.Panel]::new()
+$swatch.SetBounds(12,12,25,25)
+$form.Controls.Add($swatch)
+$swatch.BringToFront()
+$ticks=[Windows.Forms.Timer]::new()
+$ticks.Interval=100
+$ticks.Add_Tick({if($swatch.BackColor -eq [Drawing.Color]::Navy){$swatch.BackColor=[Drawing.Color]::Maroon}else{$swatch.BackColor=[Drawing.Color]::Navy}})
+$ticks.Start()
 $form.ShowDialog() | Out-Null
 `
     const encoded=Buffer.from(script,'utf16le').toString('base64')
