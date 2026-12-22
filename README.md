@@ -50,7 +50,7 @@ Moodflow 由两部分组成：
 
 ## 安装与运行
 
-Windows 10/11（64 位）公开测试版将在 [GitHub Releases](https://github.com/young8290/Moodflow/releases) 提供安装版与便携版。测试版暂未购买代码签名证书，安装器可能显示未知发布者。请从项目官方发布页下载并核对 SHA-256。安装版运行 Setup.exe，便携版解压后运行 wind_portable.exe（系统需 WebView2）。
+Windows 10/11（64 位）公开测试版已发布，免费下载 [安装版与便携版](https://github.com/young8290/Moodflow/releases)。首发版本为 [0.124.1-beta.1](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.1)。测试版暂未购买代码签名证书，安装器可能显示未知发布者。请从项目官方发布页下载并核对 SHA-256。安装版运行 Setup.exe，便携版解压后运行 wind_portable.exe（系统需 WebView2）。
 
 开发者也可从源码构建：
 

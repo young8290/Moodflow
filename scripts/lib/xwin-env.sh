@@ -2,7 +2,7 @@
 # ============================================================================
 # xwin-env.sh — 统一 MSVC 交叉编译工具链的环境桥（dev.sh 与 pack-installer.sh 共用）
 # ----------------------------------------------------------------------------
-# cargo-xwin 按【无版本号】的名字搜索 clang-cl/lld-link/llvm-rc/llvm-lib/llvm-dlltool，
+# cargo-xwin 按【无版本号】的名字搜索 clang-cl/lld-link/llvm-rc/llvm-lib/llvm-ar/llvm-dlltool，
 # 而 apt 的 llvm-<v> 包只提供带版本号的 llvm-lib-<v> 等。故在 $XWIN_BIN 建一层软链桥，
 # 把无版本名逐个指向 -<v> 版本，使整条链（Rust + C 依赖 + 链接）统一走 clang-<v>。
 #
@@ -16,7 +16,7 @@
 # 同一 job 内同版本 zstd-sys 一成一败，正是这个覆盖顺序造成的。
 #
 # 只有 clang-cl 可以指向 clang —— clang 按 argv[0] 进入 cl 兼容模式；
-# 其余四个必须指向各自的 llvm 工具，否则参数风格对不上。
+# 其余工具必须指向各自的 llvm 工具，否则参数风格对不上。
 # ============================================================================
 
 XWIN_BIN="${XWIN_BIN:-$HOME/.local/xwin-bin}"
@@ -43,6 +43,7 @@ setup_xwin_env() {
     ln -sf "$(command -v lld-link-$v)"       "$XWIN_BIN/lld-link"     2>/dev/null || true
     ln -sf "$(command -v llvm-rc-$v)"        "$XWIN_BIN/llvm-rc"      2>/dev/null || true
     ln -sf "$(command -v llvm-lib-$v)"       "$XWIN_BIN/llvm-lib"     2>/dev/null || true
+    ln -sf "$(command -v llvm-ar-$v)"        "$XWIN_BIN/llvm-ar"
     ln -sf "$(command -v llvm-dlltool-$v)"   "$XWIN_BIN/llvm-dlltool" 2>/dev/null || true
     case ":$PATH:" in *":$XWIN_BIN:"*) ;; *) export PATH="$XWIN_BIN:$PATH";; esac
     export XWIN_ACCEPT_LICENSE="${XWIN_ACCEPT_LICENSE:-1}"  # 接受微软 SDK/CRT 许可

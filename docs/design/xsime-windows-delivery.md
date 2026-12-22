@@ -23,7 +23,18 @@
 
 外部文字一律经用户审核后明确暂存 Buffer，暂存不授予目标投递权限。真实账号、原始库和用户桌面不作为自动测试材料。
 
-## 当前生产包与启动修复
+## Windows 公开测试版
+
+[0.124.1-beta.1](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.1) 已公开发布。源码固定为 `4328cdb9eb82bf21b8be8fdce4ae51bea4b5546d`。构建及安装、界面、三类 TSF 宿主验收见 [50518432636](https://github.com/young8290/Moodflow/actions/runs/50518432636)，实际便携启动/停止/重启验收见 [50522015165](https://github.com/young8290/Moodflow/actions/runs/50522015165)。GitHub 上传摘要和发布后未认证的公网下载均与实测产物一致。
+
+| 公开发行资产 | 字节 | SHA-256 |
+|---|---:|---|
+| `Moodflow-Setup-0.124.1-beta.1.exe` | 49,598,229 | `e42e97a4a553bfa0dd408b4b8f901a4218a6e64e715bf2dc01b24b6d697d405c` |
+| `Moodflow-Portable-0.124.1-beta.1.zip` | 58,014,977 | `7e43faa85266af7b1d69a16b70c3002f0e2337ed24eb162202b18e0455b42395` |
+
+发布页附带 `latest.json`、`distribution.json`、`acceptance.json`、发布说明以及两份 SHA-256 校验文件。签名前的中转包与原始验收记录保存在本机 `dist/public-0.124.1-beta.1-50518432636/`。设置端 CI [50518115544](https://github.com/young8290/moodflow-setting/actions/runs/50518115544) 1,465 项通过、5 项明确忽略。本版本为未签名公开测试版；不同版本间升级继续验收。
+
+## 历史开发包与启动修复
 
 完整构建：[42696793910](https://github.com/young8290/Moodflow/actions/runs/42696793910)，源码 `8d80978`，PR 合并树 `40941197`。构建、安装卸载、界面和三类真实 TSF 作业全部通过。
 本机交付目录：`dist/Windows-Full-0.124.1-beta-dev.40941197/`。
@@ -61,13 +72,13 @@
 
 | 组件 | 固定来源与审阅入口 |
 |---|---|
-| 主仓 | [Windows 草稿 PR #109](https://github.com/young8290/Moodflow/pull/109) |
-| 设置程序 | `eefaad72a39d95ecd2f31e9c9538c94ce3ccf191`，[通信修复草稿 #2](https://github.com/young8290/moodflow-setting/pull/2)；初始适配 #1 已由维护者合并；GPL-3.0 来源和图标许可保留 |
+| 主仓 | [Windows PR #109](https://github.com/young8290/Moodflow/pull/109) 已合并；公开版固定 `4328cdb9eb82bf21b8be8fdce4ae51bea4b5546d` |
+| 设置程序 | `c6e7682ee2f1c725cf7291f982bea83d4d6e410b`，通信修复和 beta 更新发现已合并；GPL-3.0 来源和图标许可保留 |
 | 便携启动器 | `28f9600c20bfc943cd46102856082fafc18653c5`，[#1](https://github.com/young8290/moodflow-portable/pull/1) 已由维护者合并；MIT 许可保留 |
-| 安装器 | `c7d0d0cd50c036f2405e3fb457e9863d1300e87e`，[草稿 #2](https://github.com/young8290/wind-installer/pull/2)；产品身份由清单定义 |
+| 安装器 | `c7d0d0cd50c036f2405e3fb457e9863d1300e87e`，[#2](https://github.com/young8290/wind-installer/pull/2) 已合并；产品身份由清单定义 |
 
 签名接入已完成；用户明确尚未购买证书，当前产物不声称具备可信 Authenticode 签名。正式市场目录和信任公钥也尚未配置。
 
 [AGENTS.md](../../AGENTS.md) 明确要求：“危机词表、禁用词表、提示词的修改至少 2 人评审，其中 1 人是 E（产品书 15 第 5 节）。”新增 `hub_templates/prompts/tools.md` 保留待审；密码库、同步及市场策略另待 E 安全评审。自动测试不替代这些评审。
 
-后续真实应用、物理键盘、多显示器／音频／会话、两设备账号和正式发布条件，统一登记在 [Windows 验收记录](../test/windows-xsime-acceptance.md)。本分支保持草稿，不自动发布 Release 或合并配套 PR。
+后续真实应用、物理键盘、多显示器／音频／会话、两设备账号和正式发布条件，统一登记在 [Windows 验收记录](../test/windows-xsime-acceptance.md)。公开测试版按已验证的产物发布；后续修改依维护者要求直接提交 `main`。
