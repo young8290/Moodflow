@@ -4,10 +4,10 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or $env:GIT
 New-Item -ItemType Directory -Path dist -Force | Out-Null
 $root=Join-Path $env:RUNNER_TEMP ('Moodflow Portable Update '+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
-$old='0.124.1-beta.1'
-$next='0.124.1-beta.2'
-$oldHash='7e43faa85266af7b1d69a16b70c3002f0e2337ed24eb162202b18e0455b42395'
-$nextHash='fc0e5a6a2f55fac1533a7fdc071e2d5987a26b50ca1b7e00ac336c8f151f7ce5'
+$old='0.124.1-beta.2'
+$next='0.124.1-beta.3'
+$oldHash='fc0e5a6a2f55fac1533a7fdc071e2d5987a26b50ca1b7e00ac336c8f151f7ce5'
+$nextHash='068457fdf62e89dadf309ca977c28ed6ab92f1e5153a7712ab6cb0f917590f8e'
 $checks=[Collections.Generic.List[string]]::new()
 $failure=$null
 $launcher=$null
