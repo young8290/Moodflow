@@ -28,6 +28,7 @@ jobs:
         env:
           MF_ACCEPTANCE_MCP: '1'
           MF_ACCEPTANCE_CAPTURE: '1'
+          MF_ACCEPTANCE_INPUT_TOOLS: '1'
         run: ./scripts/moodflow/ci-hub-smoke.ps1 -Payload build -Extended
       - uses: actions/upload-artifact@v4
         if: always()

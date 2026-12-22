@@ -27,6 +27,51 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed, cli
   const vault = (method, payload) => call('vault_request', method, payload)
   const sync = (method, payload) => call('sync_request', method, payload)
 
+  if (process.env.MF_ACCEPTANCE_INPUT_TOOLS === '1') {
+    const ime = (method,payload) => call('ime_tools',method,payload)
+    const chord = await ime('chord.get')
+    const text=JSON.stringify({...JSON.parse(chord.text),name:'Moodflow synthetic chord'})
+    const chordPath=path.join(testDir,'synthetic-chord.json')
+    assert((await ime('chord.exportFile',{path:chordPath,text})).exported)
+    assert.equal((await ime('chord.readFile',{path:chordPath})).text,text)
+    const save={text,revision:chord.revision,activeRevision:chord.activeRevision,apply:true}
+    const saved=await ime('chord.save',save)
+    assert(saved.enabled)
+    assert.equal(JSON.parse(saved.text).name,'Moodflow synthetic chord')
+    assert.equal((await native('ime_tools','chord.save',save)).ok,false)
+    assert.equal((await ime('chord.get')).activeRevision,saved.activeRevision)
+    await passed('input-chord-file-roundtrip-apply-and-revision')
+
+    const scheme='mf_ci_fixture'
+    const source=path.join(testDir,'rime-source')
+    const archive=path.join(testDir,'rime.zip')
+    await mkdir(source)
+    await writeFile(path.join(source,`${scheme}.schema.yaml`),`schema:\n  schema_id: ${scheme}\n  name: Synthetic table\nengine:\n  translators: [table_translator]\ntranslator:\n  dictionary: ${scheme}\n`)
+    const dict=path.join(source,`${scheme}.dict.yaml`)
+    const header=`---\nname: ${scheme}\nversion: "1"\n...\n`
+    await writeFile(dict,`${header}测试\tcesh\t100\n`)
+    const quote=value=>`'${value.replaceAll("'","''")}'`
+    async function zip() {
+      const script=`$ErrorActionPreference='Stop'; Compress-Archive -Path ${quote(path.join(source,'*'))} -DestinationPath ${quote(archive)} -Force`
+      await execFileAsync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{windowsHide:true,timeout:10000,maxBuffer:4096})
+    }
+    await zip()
+    const preview=await ime('scheme.rimePreview',{path:archive})
+    assert.equal(preview.schemes.length,1)
+    const ids=preview.schemes.map(item=>item.id)
+    await writeFile(dict,`${header}测试\tcesh\t101\n`)
+    await zip()
+    const stale=await native('ime_tools','scheme.rimeImport',{path:archive,sha256:preview.sha256,ids})
+    assert.equal(stale.ok,false,'Changed Rime source was accepted without a fresh preview')
+    const current=await ime('scheme.rimePreview',{path:archive})
+    assert.notEqual(current.sha256,preview.sha256)
+    const imported=await ime('scheme.rimeImport',{path:archive,sha256:current.sha256,ids})
+    assert.equal(imported.results.length,1)
+    assert.equal(imported.results[0].id,ids[0])
+    assert(imported.results[0].result && !imported.results[0].error,'Confirmed synthetic scheme was not imported')
+    await passed('input-rime-preview-rejects-changed-source-and-imports')
+  }
+
   if (process.env.MF_ACCEPTANCE_CAPTURE === '1') {
     await page(11,'.capture')
     const capture = (method,payload) => call('capture_request',method,payload)
