@@ -36,9 +36,9 @@ mod schedule;
 mod secrets;
 mod sensing;
 mod sim;
-mod state;
 #[cfg(windows)]
 mod startup_gate;
+mod state;
 mod sync;
 mod tool_data;
 mod vault;
