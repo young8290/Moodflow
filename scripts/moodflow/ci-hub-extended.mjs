@@ -8,7 +8,7 @@ import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { qrRows, verifyCaptureMedia } from './ci-hub-capture-media.mjs'
 import { verifyCaptureScroll } from './ci-hub-capture-scroll.mjs'
-import { verifyCaptureAudio } from './ci-hub-capture-audio.mjs'
+import { verifyCaptureAudio, verifyNoAudioDevice } from './ci-hub-capture-audio.mjs'
 import { verifyToolHotkeys } from './ci-hub-tool-hotkeys.mjs'
 import { verifyClipboard } from './ci-hub-clipboard.mjs'
 
@@ -200,6 +200,9 @@ $form.ShowDialog() | Out-Null
       }
       if (process.env.MF_ACCEPTANCE_CAPTURE_AUDIO === '1') {
         await verifyCaptureAudio({ capture, native, target, testDir, evaluate, passed })
+      }
+      if (process.env.MF_ACCEPTANCE_CAPTURE_NO_AUDIO_DEVICE === '1') {
+        await verifyNoAudioDevice({ capture, native, target, fixture, passed })
       }
     } finally {
       child.kill()

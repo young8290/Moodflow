@@ -9,6 +9,10 @@ on:
         description: 'Require a real Windows render device and verify loopback audio'
         type: boolean
         default: false
+      audio_unavailable:
+        description: 'Verify a missing default render device leaves no partial recording'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -48,6 +52,7 @@ jobs:
           MF_ACCEPTANCE_CAPTURE_SCROLL: '1'
           MF_ACCEPTANCE_CAPTURE_PASSWORD: '1'
           MF_ACCEPTANCE_CAPTURE_AUDIO: ${{ inputs.audio && '1' || '0' }}
+          MF_ACCEPTANCE_CAPTURE_NO_AUDIO_DEVICE: ${{ inputs.audio_unavailable && '1' || '0' }}
           MF_ACCEPTANCE_INPUT_TOOLS: '1'
           MF_ACCEPTANCE_CLIPBOARD: '1'
           MF_ACCEPTANCE_HOTKEYS: '1'

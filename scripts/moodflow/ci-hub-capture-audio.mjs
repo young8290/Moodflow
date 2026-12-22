@@ -1,10 +1,13 @@
 // Optional acceptance on a disposable Windows desktop with a default render device.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { promisify } from 'node:util'
+
+const execFileAsync = promisify(execFile)
 const sourceRate = 48000
 const frequency = 997
 const duration = 3
@@ -31,7 +34,7 @@ function toneWav() {
   return bytes
 }
 
-const playback = String.raw`
+const winmmBindings = String.raw`
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 Add-Type -TypeDefinition @'
@@ -43,12 +46,31 @@ public static class MoodflowPlayback {
     public static extern bool PlaySound(string file, System.IntPtr module, uint flags);
 }
 '@
+`
+
+const playback = `${winmmBindings}
 if ([MoodflowPlayback]::waveOutGetNumDevs() -eq 0) { throw 'Windows reports no audio render device' }
 # SND_FILENAME | SND_NODEFAULT | SND_LOOP | SND_ASYNC
 if (-not [MoodflowPlayback]::PlaySound($env:MF_CAPTURE_TEST_WAV,[IntPtr]::Zero,0x2000b)) { throw 'Windows rejected playback on the default endpoint' }
 [Console]::WriteLine('PLAYING')
 try { [Console]::ReadLine() | Out-Null } finally { [MoodflowPlayback]::PlaySound($null,[IntPtr]::Zero,0) | Out-Null }
 `
+
+export async function verifyNoAudioDevice({ capture, native, target, fixture, passed }) {
+  const probe = `${winmmBindings}[Console]::WriteLine([MoodflowPlayback]::waveOutGetNumDevs())`
+  const args = ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(probe, 'utf16le').toString('base64')]
+  const { stdout } = await execFileAsync('powershell.exe', args, { windowsHide: true, timeout: 10000 })
+  assert.equal(stdout.trim(), '0', 'The no-device acceptance requires Windows to report zero render devices')
+  const before = (await capture('list')).assets.map(({ id }) => id)
+  const result = await native('capture_request', 'start', { request: { operation: 'record', target, seconds: duration, audio: true } })
+  assert(!result.ok && result.code === 'capture.audio_unavailable', `No-device capture returned ${result.code ?? 'success'}`)
+  assert(!(await capture('status')).running)
+  const after = (await capture('list')).assets.map(({ id }) => id)
+  assert.deepEqual(after, before, 'The no-device attempt must leave the capture index intact')
+  const storage = path.join(fixture, 'bin', 'localdata', 'hub', 'capture')
+  assert(!(await readdir(storage)).some((name) => name.startsWith('capture-work-')), 'Incomplete audio capture left a working file')
+  await passed('capture-reports-unavailable-render-device-without-publishing-an-asset')
+}
 
 export async function verifyCaptureAudio({ capture, native, target, testDir, evaluate, passed }) {
   const wav = path.join(testDir, 'loopback-tone.wav')
