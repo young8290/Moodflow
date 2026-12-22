@@ -9,12 +9,11 @@
 
 - **Windows 输入法核心**：功能完整（拼音 / 双拼 / 五笔 / 混输、命令栏、快捷输入、反查、简繁、按应用配置、主题、导入导出、诊断 HUD）。
 - **Moodflow 陪伴（Hub）**：产品书 V1.0 的 P0 / P1 功能大多已实现，多项未经真机与真实 AI 接口验收（见各角色交接文档）。
-- **XSIME 吸收（ADR 0056）**：纯逻辑全部完成；Windows 接入的代码已合入；**一项都没在真机上验收**。
+- **XSIME 吸收（ADR 0056）**：Windows 一期已接入完整公开测试包，真实 TSF 宿主及输入核心验收通过；部分第三方软件与物理键盘场景待补验。
 - **Android（ADR 0056）**：骨架与词库打包在 `main`；键盘与设置换成 XSIME 界面在 PR #100（CI 全绿、未合入、**未真机验证**）。
-- **XSIME 吸收二期（ADR 0057，2026-10-18 立项）**：工作区（Mailbox）、Capsule 捕获与资料库、密码库、同步、LaTeX、文献引用、
-  Android AI 与翻译、插件商店页、键盘宠物——**全部未开工**，计划见 [xsime-extended-plan.md](design/xsime-extended-plan.md)。
-- **插件（ADR 0054）**：沙箱、注册表、市场客户端、协调器接入已完成；Windows 插件管理页（Hub 设置“插件”，本地文件安装，2026-11-07）已做、未真机；市场页、市场仓库、签名密钥未做。
-- **最大的风险**：本仓的开发会话没有 Windows 桌面和 Android 真机，大量功能只经过 Linux 测试与 CI 编译。**下一步的重心是真机验收**，不是继续加功能。
+- **XSIME 吸收二期（ADR 0057）**：Windows 工作区、Capsule 资料库与捕获、密码库、同步、LaTeX、文献引用、AI 与翻译、插件市场页已进入免费未签名 [Windows 0.124.1-beta.1](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.1)。具体交付与未验收项目见 [Windows 交付清单](design/xsime-windows-delivery.md)。Android 延后。
+- **插件（ADR 0054）**：沙箱、注册表、签名市场客户端、Windows 插件管理页已接入，公开 [moodflow-plugins](https://github.com/young8290/moodflow-plugins) 索引仓库的初始审核 CI 已通过，正式签名密钥与插件上架待配置。
+- **发布状态**：首发安装、卸载、便携启动及重启、原生 Hub 和三类真实 TSF 宿主验收已通过。仍需真实多屏与不同设备、第三方应用、实际 AI 及存储账户的验收，以及可信代码签名证书和安全评审。
 
 ## 2. 仓库规模（2026-10-18）
 
