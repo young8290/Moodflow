@@ -4,10 +4,10 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or $env:GIT
 New-Item -ItemType Directory -Path dist -Force | Out-Null
 $root=Join-Path $env:RUNNER_TEMP ('Moodflow Portable Update '+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
-$old='0.124.1-beta.3'
-$next='0.124.1-beta.4'
-$oldHash='068457fdf62e89dadf309ca977c28ed6ab92f1e5153a7712ab6cb0f917590f8e'
-$nextHash='b627a84cd02c1b87517800bb204e9ace16d0ae6a23f214c8641e332c8bfb87ed'
+$next=(Get-Content docs/VERSION -Raw).Trim()
+if ($next -notmatch '^(\d+\.\d+\.\d+)-beta\.([1-9][0-9]*)$' -or [bigint]$Matches[2] -le 1) { throw 'Expected a later public beta.' }
+$old="$($Matches[1])-beta.$([bigint]$Matches[2]-1)"
+$hashes=@{}
 $checks=[Collections.Generic.List[string]]::new()
 $failure=$null
 $launcher=$null
@@ -67,9 +67,13 @@ function Wait-Dialog([IntPtr]$Main,[int]$OwnerPid) {
 try {
     foreach($version in @($old,$next)) {
         $path=Join-Path $root "Moodflow-Portable-$version.zip"
-        curl.exe -fsSL --retry 2 --max-time 90 -o $path "https://github.com/young8290/Moodflow/releases/download/v$version/Moodflow-Portable-$version.zip"
-        $hash=if($version -eq $old){$oldHash}else{$nextHash}
-        if($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $path).Hash -ine $hash){throw 'Public ZIP hash mismatch.'}
+        $url="https://github.com/young8290/Moodflow/releases/download/v$version/Moodflow-Portable-$version.zip"
+        curl.exe -fsSL --retry 2 --max-time 90 -o "$path.sha256" "$url.sha256"
+        if ($LASTEXITCODE -ne 0) { throw "Public portable digest download failed: $version" }
+        $hash=([IO.File]::ReadAllText("$path.sha256").Trim() -split '\s+')[0]
+        curl.exe -fsSL --retry 2 --max-time 90 -o $path $url
+        if($LASTEXITCODE -ne 0 -or $hash -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash -LiteralPath $path).Hash -ine $hash){throw "Public ZIP hash mismatch: $version"}
+        $hashes[$version]=$hash
     }
     Expand-Archive -LiteralPath (Join-Path $root "Moodflow-Portable-$old.zip") -DestinationPath $root
     foreach($folder in @('userdata','localdata')) {
@@ -116,5 +120,5 @@ try {
 } catch { $failure=$_.Exception.Message; try{Save-Desktop 'failure'}catch{}; throw } finally {
     if(Test-Path -LiteralPath $exe){try{ $stop=Start-Process -FilePath $exe -ArgumentList '--stop' -WorkingDirectory $bin -PassThru -WindowStyle Hidden; if(-not $stop.WaitForExit(20000)){$stop.Kill()}; $stop.Dispose() }catch{Write-Warning 'Portable fixture cleanup failed.'}}
     if($launcher){if(-not $launcher.HasExited){$launcher.Kill()};$launcher.Dispose()}
-    @{oldVersion=$old;newVersion=$next;oldSha256=$oldHash;newSha256=$nextHash;checks=@($checks);failure=$failure}|ConvertTo-Json -Depth 3|Set-Content -LiteralPath dist/portable-upgrade.json -Encoding utf8
+    @{oldVersion=$old;newVersion=$next;oldSha256=$hashes[$old];newSha256=$hashes[$next];checks=@($checks);failure=$failure}|ConvertTo-Json -Depth 3|Set-Content -LiteralPath dist/portable-upgrade.json -Encoding utf8
 }
