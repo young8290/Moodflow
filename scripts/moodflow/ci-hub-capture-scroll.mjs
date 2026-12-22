@@ -160,6 +160,25 @@ $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class MoodflowFocusFixture {
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr processId);
+    [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint current, uint foreground, bool attach);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+
+    public static void FocusOwnWindow(IntPtr window) {
+        var foreground = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
+        var current = GetCurrentThreadId();
+        var attached = foreground != 0 && foreground != current && AttachThreadInput(current, foreground, true);
+        try { SetForegroundWindow(window); }
+        finally { if (attached) AttachThreadInput(current, foreground, false); }
+    }
+}
+'@
 $window=[Windows.Forms.Form]::new()
 $window.Text='Moodflow synthetic private field'
 $window.TopMost=$true
@@ -180,6 +199,8 @@ $poll.Add_Tick({
     $edit.Focus() | Out-Null
   }
   if ($script:started -and -not $script:confirmed) {
+    [MoodflowFocusFixture]::FocusOwnWindow($window.Handle)
+    $edit.Focus() | Out-Null
     $element=[Windows.Automation.AutomationElement]::FocusedElement
     if ($element -and $element.Current.ProcessId -eq $PID -and $element.Current.IsPassword) {
       $script:confirmed=$true
