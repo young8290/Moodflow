@@ -4,6 +4,10 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+
+const execFileAsync = promisify(execFile)
 
 export async function verifyExtendedTools({ fixture, evaluate, page, passed, click, wait }) {
   assert(path.isAbsolute(fixture))
@@ -138,4 +142,52 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed, cli
   } finally { await workspace('terminal_end',{id:session.id}) }
   assert.equal((await native('workspace_request','terminal_read',{id:session.id,after:0})).ok,false)
   await passed('workspace-real-conpty-navigate-and-end')
+
+  if (process.env.MF_ACCEPTANCE_MCP === '1') {
+    const inbox = (await workspace('create',{kind:'inbox',title:'Synthetic MCP inbox'})).session
+    const gateway = await workspace('gateway_start',{port:0})
+    try {
+      const url = new URL('/mcp',gateway.address)
+      assert.equal(url.protocol,'http:')
+      assert.equal(url.hostname,'127.0.0.1')
+      assert(Number(url.port)>1023)
+      const bufferBefore = await call('ime_tools','buffer.read')
+      await workspace('gateway_token')
+      // The ephemeral credential stays in memory on the isolated runner.
+      const {stdout} = await execFileAsync('powershell.exe',['-NoProfile','-NonInteractive','-Command','Get-Clipboard -Raw'],{windowsHide:true,timeout:10000,maxBuffer:1024})
+      const token=stdout.trim()
+      assert(/^[a-f0-9]{64}$/.test(token),'Native token clipboard did not return a credential')
+      let id=0
+      function post(method,params={},headers={}) {
+        return fetch(url,{method:'POST',headers:{'content-type':'application/json',...headers},
+          body:JSON.stringify({jsonrpc:'2.0',id:++id,method,params}),redirect:'error',signal:AbortSignal.timeout(5000)})
+      }
+      const auth={authorization:`Bearer ${token}`}
+      assert.equal((await post('tools/list')).status,401)
+      assert.equal((await post('tools/list',{}, {...auth,origin:'http://127.0.0.1'})).status,403)
+      async function rpc(method,params) {
+        const response=await post(method,params,auth)
+        assert.equal(response.status,200,`MCP ${method} returned HTTP ${response.status}`)
+        return response.json()
+      }
+      assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).result.protocolVersion,'2025-11-25')
+      assert.deepEqual((await rpc('tools/list')).result.tools.map(tool=>tool.name),[
+        'workspace_push','workspace_stream_begin','workspace_stream_chunk','workspace_stream_finish','workspace_stream_cancel',
+      ])
+      const text='Synthetic local MCP message.'
+      const messageId=randomUUID()
+      const pushed=await rpc('tools/call',{name:'workspace_push',arguments:{session_id:inbox.id,message_id:messageId,text}})
+      assert.equal(pushed.result.isError,false)
+      assert.deepEqual(pushed.result.structuredContent,{accepted:true,message_id:messageId})
+      assert(!JSON.stringify(pushed).includes(text),'MCP response exposed message body')
+      assert.equal((await rpc('resources/read',{uri:'workspace://inbox'})).error.code,-32601)
+      const stored=(await workspace('get',{id:inbox.id})).session
+      assert.equal(stored.messages.length,1)
+      assert.equal(stored.messages[0].role,'external')
+      assert.equal(stored.messages[0].body,text)
+      assert.deepEqual(await call('ime_tools','buffer.read'),bufferBefore,'External push changed the input Buffer')
+    } finally { await workspace('gateway_stop') }
+    assert.equal((await workspace('gateway_status')).enabled,false)
+    await passed('workspace-real-mcp-inbox-with-explicit-local-review')
+  }
 }
