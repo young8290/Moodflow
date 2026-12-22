@@ -1,6 +1,6 @@
 name: CI
 
-# push/PR 门禁:全程 ubuntu-latest 交叉编译校验(无需 Windows runner)。
+# push/PR 门禁：Rust 交叉编译与 Linux 测试，TSF DLL 使用原生 Windows MSVC。
 on:
   push:
     branches: [main]
@@ -38,8 +38,7 @@ jobs:
       - name: 产品名检查
         run: python3 scripts/moodflow/check_names.py
 
-      # 统一 MSVC 工具链:clang-19(C++ TSF 需 clang≥19)+ lld-19 + llvm-19;
-      # cargo-xwin 交叉编 Rust、clang 交叉编 C++ TSF,均经 MSVC SDK(无需 mingw)。
+      # cargo-xwin 使用 clang-19、lld-19、llvm-19 校验 Rust 的 Windows 目标。
       - name: 安装 clang-19/lld-19/llvm-19
         run: sudo apt-get update && sudo apt-get install -y clang-19 lld-19 llvm-19
 
@@ -106,11 +105,27 @@ jobs:
             "/tmp/$t"
           done
 
-      - name: 交叉编译 TSF DLL (x64 + x86)
+  # 与 Windows 发布包同一原生工具链。Linux 上 clang 链接新的 MSVC CRT
+  # 曾因 wmemchr/wmemcmp 的 SSE2 intrinsic 未解析而失败；原生构建还能执行
+  # Windows 独有的单测，且覆盖两个实际分发的 DLL 架构。
+  tsf-windows:
+    name: TSF native MSVC (x64 + x86)
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: 构建与测试双架构 TSF
+        shell: pwsh
         run: |
-          V="$(tr -d '[:space:]' < docs/VERSION)"
-          make -C moodflow_tsf VERSION="$V"
-          make -C moodflow_tsf x86 VERSION="$V"
+          foreach ($architecture in @('x64','Win32')) {
+            $directory = Join-Path $env:RUNNER_TEMP "moodflow-tsf-ci-$architecture"
+            cmake -S moodflow_tsf -B $directory -G 'Visual Studio 17 2022' -A $architecture -DMOODFLOW_TSF_TESTS=ON
+            if ($LASTEXITCODE -ne 0) { throw "TSF configure failed: $architecture" }
+            cmake --build $directory --config Release --parallel 2
+            if ($LASTEXITCODE -ne 0) { throw "TSF build failed: $architecture" }
+            ctest --test-dir $directory -C Release --output-on-failure --no-tests=error
+            if ($LASTEXITCODE -ne 0) { throw "TSF tests failed: $architecture" }
+          }
 
   # Moodflow：从 check 拆出来的本机测试（dev.sh ci 的第三步），与 check 并行
   test:
