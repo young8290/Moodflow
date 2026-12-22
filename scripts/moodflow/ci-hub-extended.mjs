@@ -93,6 +93,9 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed, cli
   if (process.env.MF_ACCEPTANCE_CAPTURE === '1') {
     await page(11,'.capture')
     const capture = (method,payload) => call('capture_request',method,payload)
+    if (process.env.MF_ACCEPTANCE_CAPTURE_MONITOR === '1') {
+      await verifyCaptureMonitor({ capture, native, testDir, evaluate, passed })
+    }
     const title=`Moodflow capture fixture ${randomUUID()}`
     const media = process.env.MF_ACCEPTANCE_CAPTURE_MEDIA === '1'
     const qrDrawing = media ? `
@@ -204,9 +207,6 @@ $form.ShowDialog() | Out-Null
       }
       if (process.env.MF_ACCEPTANCE_CAPTURE_NO_AUDIO_DEVICE === '1') {
         await verifyNoAudioDevice({ capture, native, target, fixture, passed })
-      }
-      if (process.env.MF_ACCEPTANCE_CAPTURE_MONITOR === '1') {
-        await verifyCaptureMonitor({ capture, native, testDir, evaluate, passed })
       }
     } finally {
       child.kill()

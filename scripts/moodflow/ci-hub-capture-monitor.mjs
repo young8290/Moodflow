@@ -29,6 +29,10 @@ public sealed class MoodflowMonitorFixture : Form {
     public struct Rect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+    [DllImport("gdi32.dll")] private static extern uint GetPixel(IntPtr dc, int x, int y);
     [DllImport("dwmapi.dll")] public static extern int DwmFlush();
 
     public MoodflowMonitorFixture(int left, int top) {
@@ -42,12 +46,30 @@ public sealed class MoodflowMonitorFixture : Form {
 
     protected override void OnShown(EventArgs args) {
         base.OnShown(args);
+        Activate();
+        const uint keepBoundsAndShow = 0x43; // SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+        SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, keepBoundsAndShow);
         Refresh();
         Rect rect;
         if (!GetWindowRect(Handle, out rect) || DwmFlush() != 0) {
             throw new InvalidOperationException("Unable to establish the fixture bounds");
         }
-        Console.WriteLine("READY {0} {1} {2} {3}", rect.Left, rect.Top, rect.Right, rect.Bottom);
+        var check = new Timer { Interval = 100 };
+        check.Tick += delegate {
+            var dc = GetDC(IntPtr.Zero);
+            if (dc == IntPtr.Zero) return;
+            bool painted;
+            try {
+                painted = GetPixel(dc, rect.Left + 199, rect.Top + 139) == 0x00800000
+                    && GetPixel(dc, rect.Left + 200, rect.Top + 139) == 0x0000A5FF
+                    && GetPixel(dc, rect.Left + 199, rect.Top + 140) == 0x00808000
+                    && GetPixel(dc, rect.Left + 200, rect.Top + 140) == 0x00FF00FF;
+            } finally { ReleaseDC(IntPtr.Zero, dc); }
+            if (!painted) return;
+            check.Dispose();
+            Console.WriteLine("READY {0} {1} {2} {3}", rect.Left, rect.Top, rect.Right, rect.Bottom);
+        };
+        check.Start();
     }
 
     protected override void OnPaint(PaintEventArgs args) {
