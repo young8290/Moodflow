@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { nativeRequests } from './ci-hub-extended.mjs'
+import { withWebDav } from './ci-webdav-fixture.mjs'
 
 const title = 'Synthetic recovery note'
 const original = 'Synthetic starting text for both replicas.'
@@ -41,6 +42,46 @@ export async function verifyDataRecovery({ fixture, stage, evaluate, passed, wai
   const vault = (method, payload) => call('vault', method, payload)
   const sync = (method, payload) => call('sync', method, payload)
   const run = async (options = {}) => (await sync('run', { ...syncConsent, ...options })).report
+
+  if (stage === 'c-webdav') {
+    await withWebDav(fixture, async ({ url, username, password: serverPassword, files, policy }) => {
+      const davProfile = { target: { kind: 'webdav', url, username }, encrypted: true }
+      const insecure = { ...davProfile, target: { ...davProfile.target, url: url.replace('https:', 'http:') } }
+      await rejected('sync', 'save', { profile: insecure, revision: null }, 'sync.https')
+      await sync('save', { profile: davProfile, revision: null })
+      await rejected('sync', 'initialize', { ...syncConsent, password: 'incorrect fixture login' }, 'sync.network')
+      assert.equal(files.size, 0)
+      const login = { password: serverPassword }
+      await sync('initialize', { ...syncConsent, ...login })
+      const document = await library('new', { kind: 'note', title: 'Synthetic WebDAV note' })
+      document.body = original
+      const saved = await library('save', { document, expectedRevision: null })
+      assert.equal((await run(login)).uploaded, 1)
+      assert.equal((await run(login)).uploaded, 0)
+      const manifest = files.get('index.mfsync')
+      assert(manifest)
+      assert(![...files.values()].some((bytes) => bytes.includes(Buffer.from(original))))
+      await passed('webdav-trusted-https-authentication-and-encrypted-upload')
+
+      const args = { ...syncConsent, ...login }
+      policy.weakManifestTag = true
+      await rejected('sync', 'run', args, 'sync.etag_required')
+      policy.weakManifestTag = false
+      document.body = publishedEdit
+      await library('save', { document, expectedRevision: saved.revision })
+      policy.rejectReplacement = true
+      await rejected('sync', 'run', args, 'sync.conflict')
+      assert.equal(policy.staleWrites, 1)
+      assert(files.get('index.mfsync').equals(manifest), 'Rejected write replaced the remote manifest')
+      assert.equal((await library('get', { id: saved.metadata.id })).body, publishedEdit)
+      policy.rejectReplacement = false
+      assert.equal((await run(login)).uploaded, 1)
+      assert(!files.get('index.mfsync').equals(manifest), 'Retry did not update the manifest')
+      assert.equal((await run(login)).uploaded, 0)
+      await passed('webdav-rejects-weak-etag-and-preserves-edit-on-stale-write')
+    })
+    return
+  }
 
   if (stage === 'a-export') {
     assert.equal((await vault('status')).exists, false)

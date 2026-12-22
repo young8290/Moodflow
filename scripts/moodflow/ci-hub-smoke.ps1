@@ -64,16 +64,38 @@ $core=$null
 $hub=$null
 $wake=$null
 $cold=@()
+$davRootCert=$null
+$davServerCert=$null
+$davPublicCert=Join-Path $fixture 'webdav-root.cer'
+$davPfx=Join-Path $fixture 'webdav-local.pfx'
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'dist') | Out-Null
 try {
     if ($DataRecovery) {
         $core=Start-Owned 'moodflow_core.exe' @()
         # The Hub mutex is per Windows session. Reopen the same two data roots
         # sequentially to exercise persisted replica baselines on each restart.
-        foreach ($stage in @('a-export','b-restore','a-upload','b-conflict','a-delete','b-deleted')) {
+        foreach ($stage in @('a-export','b-restore','a-upload','b-conflict','a-delete','b-deleted','c-webdav')) {
             $profile=$stage.Substring(0,1)
             $hubData=Join-Path $fixture "profile-$profile"
             $webview=Join-Path $fixture "webview-$profile"
+            if ($stage -ceq 'c-webdav') {
+                # Trust exists only on this disposable runner. The released client
+                # still verifies the HTTPS chain and the loopback address normally.
+                $expiry=(Get-Date).AddHours(3)
+                $davRootCert=New-SelfSignedCertificate -Type Custom -Subject "CN=Moodflow CI $env:GITHUB_RUN_ID" `
+                    -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter $expiry -KeyUsage CertSign,CrlSign `
+                    -TextExtension @('2.5.29.19={critical}{text}ca=true&pathlength=0')
+                $davServerCert=New-SelfSignedCertificate -Type Custom -Subject 'CN=Moodflow CI Loopback' `
+                    -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter $expiry.AddMinutes(-10) -Signer $davRootCert `
+                    -KeyUsage DigitalSignature,KeyEncipherment -KeyExportPolicy Exportable `
+                    -TextExtension @('2.5.29.17={text}IPAddress=127.0.0.1','2.5.29.37={text}1.3.6.1.5.5.7.3.1')
+                Export-Certificate -Cert $davRootCert -FilePath $davPublicCert | Out-Null
+                Import-Certificate -FilePath $davPublicCert -CertStoreLocation 'Cert:\CurrentUser\Root' | Out-Null
+                $env:MF_ACCEPTANCE_TLS_PFX_PASSWORD=[guid]::NewGuid().ToString('N')
+                $pfxPassword=ConvertTo-SecureString $env:MF_ACCEPTANCE_TLS_PFX_PASSWORD -AsPlainText -Force
+                Export-PfxCertificate -Cert $davServerCert -FilePath $davPfx -Password $pfxPassword `
+                    -ChainOption EndEntityCertOnly -CryptoAlgorithmOption AES256_SHA256 | Out-Null
+            }
             $listener.Start()
             $port=$listener.LocalEndpoint.Port
             $listener.Stop()
@@ -113,6 +135,16 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Packaged Hub UI/native acceptance failed; see bounded synthetic report.' }
     if (-not $wake.WaitForExit(10000) -or $wake.ExitCode -ne 0) { throw 'The background wake did not return to the existing instance.' }
 } finally {
+    if ($davServerCert) { Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($davServerCert.Thumbprint)" -DeleteKey }
+    if ($davRootCert) {
+        if (Test-Path -LiteralPath "Cert:\CurrentUser\Root\$($davRootCert.Thumbprint)") {
+            Remove-Item -LiteralPath "Cert:\CurrentUser\Root\$($davRootCert.Thumbprint)"
+        }
+        Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($davRootCert.Thumbprint)" -DeleteKey
+    }
+    if (Test-Path -LiteralPath $davPfx) { Remove-Item -LiteralPath $davPfx }
+    if (Test-Path -LiteralPath $davPublicCert) { Remove-Item -LiteralPath $davPublicCert }
+    Remove-Item Env:MF_ACCEPTANCE_TLS_PFX_PASSWORD -ErrorAction SilentlyContinue
     Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
