@@ -7,7 +7,10 @@ $distPath = (Resolve-Path -LiteralPath $Dist).Path
 $candidate = Get-Content -LiteralPath (Join-Path $distPath 'distribution.json') -Raw | ConvertFrom-Json
 $previousVersion = '0.124.1-beta.1'
 $previousHash = 'e42e97a4a553bfa0dd408b4b8f901a4218a6e64e715bf2dc01b24b6d697d405c'
-if ($candidate.version -notmatch '^0\.124\.1-beta\.[0-9]+$' -or $candidate.version -eq $previousVersion) { throw 'Expected a later beta candidate.' }
+if ($candidate.version -notmatch '^([0-9]+\.[0-9]+\.[0-9]+)-beta\.([1-9][0-9]*)$') { throw 'Expected a numbered beta candidate.' }
+$candidateCore=[version]$Matches[1]
+$candidateBeta=[bigint]$Matches[2]
+if ($candidateCore -lt [version]'0.124.1' -or ($candidateCore -eq [version]'0.124.1' -and $candidateBeta -le 1)) { throw 'Expected a later beta candidate.' }
 $nextSetup = Join-Path $distPath $candidate.setup.name
 if ((Get-FileHash -LiteralPath $nextSetup).Hash -ine $candidate.setup.sha256) { throw 'Candidate setup hash mismatch.' }
 $root = Join-Path $env:RUNNER_TEMP ('Moodflow 跨版本升级 ' + [guid]::NewGuid().ToString('N'))
