@@ -16,7 +16,7 @@ export function nativeRequests(evaluate) {
   }
 }
 
-export async function verifyExtendedTools({ fixture, evaluate, page, passed, click, wait, command }) {
+export async function verifyExtendedTools({ fixture, evaluate, page, passed, click, input, wait, command }) {
   assert(path.isAbsolute(fixture))
   const testDir = path.join(fixture, 'extended')
   await mkdir(testDir)
@@ -192,10 +192,10 @@ $form.ShowDialog() | Out-Null
 
   await page(7, '.library')
   const id = randomUUID()
-  const input = path.join(testDir, 'import.md')
+  const markdown = path.join(testDir, 'import.md')
   const output = path.join(testDir, 'export.md')
-  await writeFile(input, `---\ncapsule: note\nversion: 1\nid: ${id}\ntitle: Extended synthetic import\nupdated_at: "2026-01-01T00:00:00Z"\ntags: [ci]\ncustom_fixture: {retain: true}\n---\n\nSynthetic import body.`)
-  const preview = await library('import', {path:input})
+  await writeFile(markdown, `---\ncapsule: note\nversion: 1\nid: ${id}\ntitle: Extended synthetic import\nupdated_at: "2026-01-01T00:00:00Z"\ntags: [ci]\ncustom_fixture: {retain: true}\n---\n\nSynthetic import body.`)
+  const preview = await library('import', {path:markdown})
   assert.equal(preview.revision, '')
   assert.deepEqual(preview.metadata.custom_fixture, {retain:true})
   const saved = await library('save', {document:preview,expectedRevision:null})
@@ -224,7 +224,10 @@ $form.ShowDialog() | Out-Null
   await page(9,'.vault')
   const master='Synthetic CI master passphrase 47!'
   const recovery='Synthetic backup recovery phrase 1234567890'
-  await vault('unlock',{master})
+  // Unlock through the page so its initial status poll and its list agree.
+  await input('.vault form.unlock > label:first-of-type input', master)
+  await click('.vault form.unlock button.primary')
+  await wait(`document.querySelector('.vault .toolbar')`, 'Backup fixture vault did not unlock')
   const listed=await vault('list')
   assert(listed.items.some(item=>item.title==='CI synthetic credential'))
   const backup=path.join(testDir,'vault.mfvbackup')
@@ -234,7 +237,8 @@ $form.ShowDialog() | Out-Null
   assert(bytes.length>100)
   assert(!bytes.includes(Buffer.from('Synthetic entry password 42!')))
   assert(!bytes.includes(Buffer.from('CI synthetic credential')))
-  await vault('lock')
+  await click('.vault header button')
+  await wait(`document.querySelector('.vault form.unlock')`, 'Backup fixture vault did not lock')
   assert.equal((await native('vault_request','list',{})).ok,false)
   await passed('vault-encrypted-backup-and-native-lock')
 
