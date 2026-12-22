@@ -33,7 +33,9 @@ $checks=[Collections.Generic.List[string]]::new()
 $failure=$null
 
 function Invoke-FixtureCli([string[]]$CliArgs,[int]$Expected=0) {
-    $output=& $cli @CliArgs 2>&1
+    # Keep the GUI-subsystem core's stdout attached to the test's redirected pipe.
+    $env:MOODFLOW_INPUT_CLI_PIPED='1'
+    try { $output=& $cli @CliArgs 2>&1 } finally { Remove-Item Env:MOODFLOW_INPUT_CLI_PIPED }
     if ($LASTEXITCODE -ne $Expected) { throw "CLI $($CliArgs[0..1] -join ' ') returned $LASTEXITCODE, expected $Expected. $output" }
     return ($output -join "`n")
 }
