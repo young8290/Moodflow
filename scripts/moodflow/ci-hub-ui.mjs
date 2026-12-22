@@ -2,18 +2,21 @@
 // CDP is enabled only in the disposable runner process by ci-hub-smoke.ps1.
 import assert from 'node:assert/strict'
 import { writeFile, mkdir } from 'node:fs/promises'
+import { createServer } from 'node:net'
 import path from 'node:path'
 import { verifyExtendedTools } from './ci-hub-extended.mjs'
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true', 'isolated Windows CI only')
 assert.equal(process.platform, 'win32')
-const [portText, reportPath, extendedFixture] = process.argv.slice(2)
+const [portText, reportPath, extendedFixture, mfpPortText] = process.argv.slice(2)
 const port = Number(portText)
 assert(Number.isInteger(port) && port > 1024 && port < 65536)
 assert(path.isAbsolute(reportPath))
 const report = { checks: [], failure: null }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 let socket
+let mfpServer
+let mfpClient
 let nextId = 0
 const pending = new Map()
 const exceptions = []
@@ -112,8 +115,32 @@ async function passed(name, screenshot = false) {
   console.log(`PASS packaged Hub: ${name}`)
 }
 
+async function startMfpFixture() {
+  const mfpPort = Number(mfpPortText)
+  assert(Number.isInteger(mfpPort) && mfpPort > 1023 && mfpPort < 65536 && mfpPort !== port)
+  mfpServer = createServer((client) => {
+    mfpClient?.destroy()
+    mfpClient = client
+    client.on('error', () => {})
+    client.resume()
+    sendMfp({ t:'hello',v:1,ime_ver:'0.0.0-fixture',session:'buffer-navigation-fixture',caps:[] })
+  })
+  await new Promise((resolve,reject) => {
+    mfpServer.once('error',reject)
+    mfpServer.listen(mfpPort,'127.0.0.1',resolve)
+  })
+}
+
+function sendMfp(value) {
+  const body=Buffer.from(JSON.stringify(value))
+  const length=Buffer.alloc(4)
+  length.writeUInt32BE(body.length)
+  mfpClient.write(Buffer.concat([length,body]))
+}
+
 try {
   await mkdir(path.dirname(reportPath), { recursive: true })
+  if (mfpPortText) await startMfpFixture()
   await connect()
   await wait(`window.__TAURI_INTERNALS__ && document.querySelector('nav.nav')`, 'Actual Tauri bridge did not initialize')
 
@@ -189,6 +216,16 @@ try {
   assert(!windows.some((item) => /\/(widget|cards)\//.test(item.url ?? '')), 'Background wake opened floating windows during onboarding')
   await passed('background-wake-keeps-onboarding')
   if (extendedFixture) await verifyExtendedTools({ fixture: extendedFixture, evaluate, page, passed, click, wait })
+  if (mfpPortText) {
+    assert(mfpClient && !mfpClient.destroyed,'Packaged Hub did not connect to the MFP fixture')
+    await page(0,'.d-head')
+    let seq=0
+    for (const [target,selector] of [['library','.library'],['translation','.translation'],['ai_tools','.tool-page']]) {
+      sendMfp({t:'open',target,ts:(++seq)*100,seq})
+      await wait(`document.querySelector(${JSON.stringify('main.page '+selector)})`, `MFP did not open ${target}`)
+    }
+    await passed('buffer-tools-mfp-opens-packaged-pages')
+  }
 } catch (error) {
   report.failure = String(error.message ?? error).slice(0, 1500)
   if (socket?.readyState === WebSocket.OPEN) {
@@ -201,4 +238,6 @@ try {
   await writeFile(reportPath, JSON.stringify(report, null, 2))
   for (const item of pending.values()) { clearTimeout(item.timer); item.reject(new Error('Test finished')) }
   socket?.close()
+  mfpClient?.destroy()
+  mfpServer?.close()
 }

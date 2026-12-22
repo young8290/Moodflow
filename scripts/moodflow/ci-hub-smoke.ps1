@@ -5,6 +5,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or
     $env:GITHUB_REPOSITORY -cne 'young8290/Moodflow' -or -not $env:RUNNER_TEMP) {
     throw 'Packaged UI acceptance requires an isolated Windows runner.'
 }
+$testBufferNavigation = $env:MF_ACCEPTANCE_BUFFER_NAV -eq '1'
 $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $payloadDir=(Resolve-Path -LiteralPath $Payload).Path
 if ($payloadDir.TrimEnd('\') -ine (Join-Path $root 'build').TrimEnd('\')) { throw 'Use the verified payload.' }
@@ -28,6 +29,12 @@ $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
 $listener.Start()
 $port=$listener.LocalEndpoint.Port
 $listener.Stop()
+$mfpPort=$null
+if ($testBufferNavigation) {
+    $listener.Start()
+    $mfpPort=$listener.LocalEndpoint.Port
+    $listener.Stop()
+}
 function Start-Owned([string]$Name,[string[]]$Arguments) {
     $info=[Diagnostics.ProcessStartInfo]::new((Join-Path $bin $Name))
     $info.UseShellExecute=$false
@@ -46,6 +53,7 @@ function Start-Owned([string]$Name,[string[]]$Arguments) {
     $info.Environment['MF_HUB_DATA_DIR']=Join-Path $user 'hub'
     $info.Environment['WEBVIEW2_USER_DATA_FOLDER']=Join-Path $fixture 'webview'
     $info.Environment['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS']="--remote-debugging-address=127.0.0.1 --remote-debugging-port=$port"
+    if ($testBufferNavigation -and $Name -ceq 'moodflow_hub.exe') { $info.Environment['MF_MFP_TCP']="127.0.0.1:$mfpPort" }
     foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
     return [Diagnostics.Process]::Start($info)
 }
@@ -73,6 +81,7 @@ try {
     $wake=Start-Owned 'moodflow_hub.exe' @('--background')
     $testArgs = @($port,(Join-Path $root 'dist/hub-ui-smoke.json'))
     if ($Extended) { $testArgs += $fixture }
+    if ($testBufferNavigation) { $testArgs += $mfpPort }
     & node (Join-Path $PSScriptRoot 'ci-hub-ui.mjs') @testArgs
     if ($LASTEXITCODE -ne 0) { throw 'Packaged Hub UI/native acceptance failed; see bounded synthetic report.' }
     if (-not $wake.WaitForExit(10000) -or $wake.ExitCode -ne 0) { throw 'The background wake did not return to the existing instance.' }
