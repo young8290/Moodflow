@@ -302,7 +302,7 @@ jobs:
       - name: 隔离 Windows 验证打包界面与真实原生调用
         shell: pwsh
         working-directory: Moodflow
-        run: ./scripts/moodflow/ci-hub-smoke.ps1 -Payload (Join-Path $PWD 'build')
+        run: ./scripts/moodflow/ci-hub-smoke.ps1 -Payload (Join-Path $PWD 'build') -Extended
       - name: 上传界面验收记录
         if: always()
         uses: actions/upload-artifact@v4
