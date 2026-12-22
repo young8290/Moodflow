@@ -274,7 +274,11 @@ jobs:
         if: always()
         with:
           name: Moodflow-Upgrade-Smoke
-          path: Moodflow/dist/windows-upgrade.json
+          path: |
+            Moodflow/dist/windows-upgrade.json
+            Moodflow/dist/Moodflow-install.log
+            Moodflow/dist/Moodflow-uninstall.log
+            Moodflow/dist/moodflow_installer_args.log
           if-no-files-found: error
           retention-days: 14
 

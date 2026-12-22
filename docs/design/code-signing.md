@@ -54,4 +54,7 @@
    .\scripts\moodflow\publish-windows-beta.ps1 -RunId <打包运行编号> -PortableRunId <便携验收编号> -Version X.Y.Z-beta.N
    ```
 
+   若需单独复验同一份已通过构建的升级候选，在 [Windows Upgrade Acceptance](https://github.com/young8290/Moodflow/actions/workflows/moodflow-windows-upgrade-acceptance.yml) 输入其构建编号，发布命令追加 `-UpgradeRunId <复验编号>`。脚本仍要求原候选其余作业通过且升级报告与实际安装包哈希一致。
+5. 发布后运行 [Windows Public Update Check](https://github.com/young8290/Moodflow/actions/workflows/moodflow-windows-online-update.yml) 和 [Windows Portable Upgrade](https://github.com/young8290/Moodflow/actions/workflows/moodflow-windows-portable-upgrade.yml)，核对真实客户端更新发现、公开 ZIP 更新及数据保留。
+
 发布脚本下载真实验收记录、安装包、便携包和签名前中转 ZIP，核对分发文件与报告中的哈希，在 GitHub 上创建草稿后核对上传资产的摘要，最后发布为预发行版本。设置程序的 beta 检查使用 GitHub 公共版本列表，校验安装包的 SHA-256 和大小。签名证书到位后应选用新的版本号，对该版本的中转文件执行 `dev.ps1 unstage`、`dev.ps1 sign 8s` 和 `dev.ps1 sign 9s`，完成签名及运行验收后发布。已公开测试版保留原有文件和校验值。
