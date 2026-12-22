@@ -202,7 +202,7 @@ network = []                          # 逐键插件不需要也拿不到网络
 |---|---|
 | Windows 设置 | Hub 设置中心新增「插件」分类（2026-11-07，**未真机**）：已装列表（名称、版本、类型、来源“未审核 · 本地文件”、状态：未启用 / 安全模式中 / 运行中 / 连续出错已自动停用 / 没能加载）、权限与“它会做什么”的通俗说明、启用 / 停用、重新启用、卸载（可连私有数据一起删）、顶部安全模式；**从本地文件安装**：装前逐项列出要同意的权限并固定写明隐私场景收不到输入，升级只列新增权限，核心按 `accept` 复核（确认后文件被换掉就拒绝）。装、卸、列表在核心里做：moodflow-rpc 数据方法 `plugins.list / inspect / install / uninstall / reenable`（`moodflow-webdata/src/plugins.rs`，本地包检查是 `moodflow_market::inspect_local_package`）；启用列表与安全模式仍是 `plugins.enabled` / `plugins.safe_mode`。“设置”按钮按插件的设置声明渲染表单（text / toggle / choice / number；`plugins.settings` / `plugins.saveSettings`，值存 `plugin-data/<id>/settings.json`，保存后重载插件）。仍缺：市场页、密钥字段（secure_text，需要平台加密存储与 `secrets` 宿主函数）；本地安装目前不要求开发者模式，与产品书 07 FR-SET-12 第 6 条不同，理由见 [ADR 0058](../adr/0058-插件市场上线前允许本地文件安装.md)（提议中） |
 | Android | 设置应用（PR #100）能列出已装插件（已装 / 启用 / 已加载 / 自动停用）、启停、开安全模式、重新启用被自动停用的插件（门面 `MobileCore::plugins` / `plugin_reenable`）；**不能安装** |
-| 市场 | 索引仓库模板在 `tools/plugin-market/`（README + `index.json`）；`moodflow-plugins` 仓库未建，审核 CI 未写，正式签名密钥未生成 |
+| 市场 | 索引仓库模板在 `tools/plugin-market/`；已建立 [moodflow-plugins](https://github.com/young8290/moodflow-plugins) 公开仓库与审核 CI。正式签名密钥、首批插件上架和客户端默认源仍待配置 |
 | 示例 | `examples/plugins/pinyin-emoji`，CI 端到端跑 `plugin_tool check / pack / try` |
 
 ## 11. 未完成项汇总（2026-10-18）

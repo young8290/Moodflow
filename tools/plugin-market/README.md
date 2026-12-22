@@ -3,6 +3,8 @@
 插件市场就是一个 Git 仓库（照 Obsidian 的做法，见 [插件系统设计](../../docs/design/plugin-system.md) §7）。
 本目录是这个仓库的**起始内容**：建好 `moodflow-plugins` 仓库后，把本目录的文件原样复制到它的根目录。
 
+公开仓库：[young8290/moodflow-plugins](https://github.com/young8290/moodflow-plugins)。初始目录在正式签名密钥和审核流程就绪前为空。`generated_at` 按 UTC RFC 3339 写入；每次签名以实际签发时间更新。
+
 | 文件 | 用途 |
 |---|---|
 | `index.json` | 市场索引：插件、各版本的下载地址、`sha256`、大小、最低宿主版本、平台；撤回列表 |

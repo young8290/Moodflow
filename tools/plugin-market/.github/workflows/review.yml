@@ -8,7 +8,8 @@ on:
     paths: ["index.json"]
   push:
     branches: [main]
-    paths: ["index.json"]
+    paths: ["index.json", ".github/workflows/review.yml"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,7 +22,8 @@ jobs:
       - name: 取 plugin_tool 源码
         uses: actions/checkout@v4
         with:
-          repository: young8290/xinqing-ime
+          repository: young8290/Moodflow
+          ref: v0.124.1-beta.1
           path: host
       - uses: dtolnay/rust-toolchain@stable
       - name: 构建 plugin_tool
@@ -30,15 +32,25 @@ jobs:
         run: |
           mkdir -p pkgs
           python3 - <<'PY'
-          import json, subprocess
+          import json, re, subprocess
+          from urllib.parse import urlsplit
           idx = json.load(open("index.json"))
+          if idx.get("version") != 1:
+              raise ValueError("Unsupported catalog format")
           revoked = {(r["id"], r.get("version")) for r in idx.get("revoked", [])}
           for p in idx["plugins"]:
               for r in p["releases"]:
                   if (p["id"], None) in revoked or (p["id"], r["version"]) in revoked:
                       continue
+                  if not re.fullmatch(r"[0-9a-f]{64}", r["sha256"]):
+                      raise ValueError("Invalid SHA-256")
+                  if type(r["size"]) is not int or not 0 < r["size"] <= 32 * 1024 * 1024:
+                      raise ValueError("Invalid package size")
+                  url = urlsplit(r["url"])
+                  if url.scheme != "https" or not url.hostname or url.username or url.password or url.port not in (None, 443):
+                      raise ValueError("Invalid package URL")
                   out = f"pkgs/{r['sha256']}.mfpack"
-                  subprocess.run(["curl", "-fsSL", "--max-filesize", str(r["size"] + 1), "-o", out, r["url"]], check=True)
+                  subprocess.run(["curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-time", "120", "--max-filesize", str(r["size"]), "-o", out, r["url"]], check=True)
           PY
       - name: 审核
         run: host/moodflow_input/target/release/plugin_tool review index.json pkgs
