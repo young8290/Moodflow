@@ -11,14 +11,14 @@
 | 候选与并击 | 候选矩阵、统一导航、图形化键位编辑、复制及 JSON 导入导出、revision 冲突保护 | 核心和前端回归通过；实际组合键与长按待验 |
 | 剪贴板 | 全局入口、搜索、收藏、删除、复制、显式暂存；采集默认关闭 | 核心和前端回归通过；全局快捷键冲突与清空待桌面验收 |
 | 导入与恢复 W7／W9／W10 | Rime ZIP 预览确认与源哈希复验、安装逐文件数据清单、用户库异常提示、只读恢复导出 | 数据层、界面和完整包清单通过；实际文件对话框往返待验 |
-| 资料库与文献 | Markdown 未知字段保留、笔记和资源、全文搜索、revision、CSL JSON／BibTeX、七种引用格式、明确同意后的 Crossref DOI 查询 | 原生打包页保存与重载通过；10,000 文件搜索指标及公开 DOI 冒烟通过；完整导入导出桌面往返待验 |
+| 资料库与文献 | Markdown 未知字段保留、笔记和资源、全文搜索、revision、CSL JSON／BibTeX、七种引用格式、明确同意后的 Crossref DOI 查询 | 原生保存重载、Markdown 与 BibTeX 导入导出、revision 冲突通过；10,000 文件搜索指标及公开 DOI 冒烟通过；系统文件选择待验 |
 | 离线词典 | CC-CEDICT 125,394 条、繁简中英文反查、缺词提示、有界查询、明确暂存 Buffer | 完整包 Windows CI 返回 China；索引、源哈希、署名和 CC BY-SA 4.0 随包验证 |
 | 密码库 | Argon2id／XChaCha20-Poly1305／DPAPI、自动锁定、限时显露、TOTP、敏感剪贴板、独立新密钥加密备份 | 完整包 Windows CI 创建／保存／锁定／解锁通过；密码和备份协议、18 组 TOTP、隔离系统剪贴板测试通过；E 安全评审与新用户恢复待验 |
 | 捕获 | WGC／DXGI、区域／延时／滚动、标注、钉图、OCR／二维码、H.264／GIF、可选系统声音回环 | 隔离 Windows 合成窗口 WGC、OCR、H.264 通过；真实包入口通过；多屏 DPI、声音、RDP、锁屏睡眠待验 |
 | 工作区 | AI 聊天、本地备注、只写外部收件、只写 MCP 接口、DPAPI、ConPTY 与 Job 限制、OSC52 拒收 | 原生真实包备注保存通过；网关、会话与权限回归通过；第三方 MCP 客户端和终端桌面往返待验 |
 | 同步 | 文件夹／HTTPS WebDAV、强 ETag 与 CAS、端到端加密、冲突副本、删除标记；独立加密密码备份每次另选 | 协议、恢复与界面回归通过；真实包入口通过；两台独立设备与自选账号待验 |
 | 文字与公式 | 生成、改写、问答、翻译、作诗、图片提示词、LaTeX、文献来源；精确模型、逐次同意、撤销、隐私和危机闸门 | 真实包离线公式与默认不联网通过；网关、图片规整及来源校验通过；收费模型与实际图片流程待验 |
-| 插件与社区 | Ed25519 签名目录、明确公钥、能力确认、到期／回退／撤回保护、离线重启限制、系统浏览器社区入口 | 回归通过；正式市场目录／公钥尚未配置，E 信任策略评审待完成 |
+| 插件与社区 | Ed25519 签名目录、明确公钥、能力确认、到期／回退／撤回保护、离线重启限制、系统浏览器社区入口 | 回归通过；公开索引仓已建立，正式市场公钥及插件上架、E 信任策略评审待完成 |
 | 安装与签名接入 | 全组件 Moodflow 品牌和版本、来源许可、x64／x86 TSF、静态 CRT、签名流水线；默认卸载保留、显式删除且保留优先 | 原生完整构建、145 文件清单和六阶段安装卸载通过；尚无商业签名证书 |
 
 外部文字一律经用户审核后明确暂存 Buffer，暂存不授予目标投递权限。真实账号、原始库和用户桌面不作为自动测试材料。
@@ -33,6 +33,8 @@
 | `Moodflow-Portable-0.124.1-beta.2.zip` | 58,020,620 | `fc0e5a6a2f55fac1533a7fdc071e2d5987a26b50ca1b7e00ac336c8f151f7ce5` |
 
 两个资产的 GitHub 上传摘要及公网重新下载结果均匹配；原始报告和中转包位于 `dist/public-0.124.1-beta.2-50958590037/`。实际便携启动器 ZIP 升级 [50964633926](https://github.com/young8290/Moodflow/actions/runs/50964633926) 使用两个公网 ZIP 完成 UI 文件选择与确认，全部组件替换，升级后核心启动，userdata/localdata 保留。公开插件目录 [moodflow-plugins](https://github.com/young8290/moodflow-plugins) 已建立，初始审核流程 [50959359615](https://github.com/young8290/moodflow-plugins/actions/runs/50959359615) 通过，正式市场签名密钥及首批插件待配置。
+
+公网 beta.2 ZIP 的扩展验收 [51007383808](https://github.com/young8290/Moodflow/actions/runs/51007383808) 十五项通过，新增 Markdown 导入导出与冲突、BibTeX 导入导出、密码库加密备份、加密文件夹同步（同意拒收、第二次运行不重复传输）、PowerShell 实际输出、切页存活和结束。早期终端夹具在精简环境下输入后未观察到输出；修订后通过。另发现终端空闲错误提示缺陷，在 `21f9ed1b` 修复，已通过前端测试、静态检查、生产构建。修复纳入 beta.3 候选。
 
 [0.124.1-beta.1](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.1) 已公开发布。源码固定为 `4328cdb9eb82bf21b8be8fdce4ae51bea4b5546d`。构建及安装、界面、三类 TSF 宿主验收见 [50518432636](https://github.com/young8290/Moodflow/actions/runs/50518432636)，实际便携启动/停止/重启验收见 [50522015165](https://github.com/young8290/Moodflow/actions/runs/50522015165)。GitHub 上传摘要和发布后未认证的公网下载均与实测产物一致。
 
@@ -81,12 +83,12 @@
 
 | 组件 | 固定来源与审阅入口 |
 |---|---|
-| 主仓 | [Windows PR #109](https://github.com/young8290/Moodflow/pull/109) 已合并；公开版固定 `4328cdb9eb82bf21b8be8fdce4ae51bea4b5546d` |
-| 设置程序 | `c6e7682ee2f1c725cf7291f982bea83d4d6e410b`，通信修复和 beta 更新发现已合并；GPL-3.0 来源和图标许可保留 |
+| 主仓 | [Windows PR #109](https://github.com/young8290/Moodflow/pull/109) 已合并；beta.2 固定 `a39d3750f46d4e6f767149e9a7ef0fdbf3c4c2db` |
+| 设置程序 | `1c95a0af6d931e31803e6b83daa230d89d6f2e5f`，通信修复、beta 更新发现及限流回退；GPL-3.0 来源和图标许可保留 |
 | 便携启动器 | `28f9600c20bfc943cd46102856082fafc18653c5`，[#1](https://github.com/young8290/moodflow-portable/pull/1) 已由维护者合并；MIT 许可保留 |
 | 安装器 | `c7d0d0cd50c036f2405e3fb457e9863d1300e87e`，[#2](https://github.com/young8290/wind-installer/pull/2) 已合并；产品身份由清单定义 |
 
-签名接入已完成；用户明确尚未购买证书，当前产物不声称具备可信 Authenticode 签名。正式市场目录和信任公钥也尚未配置。
+签名接入已完成；用户尚未购买证书，当前为未签名公开测试版。正式市场信任公钥与签名目录待配置。
 
 [AGENTS.md](../../AGENTS.md) 明确要求：“危机词表、禁用词表、提示词的修改至少 2 人评审，其中 1 人是 E（产品书 15 第 5 节）。”新增 `hub_templates/prompts/tools.md` 保留待审；密码库、同步及市场策略另待 E 安全评审。自动测试不替代这些评审。
 
