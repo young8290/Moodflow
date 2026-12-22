@@ -1,6 +1,10 @@
 name: Windows Extended Acceptance
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published Windows beta to verify (defaults to docs/VERSION)'
+        type: string
 permissions:
   contents: read
 jobs:
@@ -14,8 +18,10 @@ jobs:
         with: { node-version: '22' }
       - name: 下载并校验实际发布 ZIP
         shell: pwsh
+        env:
+          MF_PUBLIC_VERSION: ${{ inputs.version }}
         run: |
-          $version=(Get-Content docs/VERSION -Raw).Trim()
+          $version=if ($env:MF_PUBLIC_VERSION) { $env:MF_PUBLIC_VERSION } else { (Get-Content docs/VERSION -Raw).Trim() }
           if ($version -notmatch '^\d+\.\d+\.\d+-beta\.[1-9][0-9]*$') { throw 'Expected a numbered public beta.' }
           $name="Moodflow-Portable-$version.zip"
           $file=Join-Path $env:RUNNER_TEMP $name
@@ -36,6 +42,7 @@ jobs:
           MF_ACCEPTANCE_CAPTURE: '1'
           MF_ACCEPTANCE_CAPTURE_MEDIA: '1'
           MF_ACCEPTANCE_INPUT_TOOLS: '1'
+          MF_ACCEPTANCE_CLIPBOARD: '1'
         run: ./scripts/moodflow/ci-hub-smoke.ps1 -Payload build -Extended
       - name: 两套独立 Windows 资料的同步与恢复
         timeout-minutes: 4

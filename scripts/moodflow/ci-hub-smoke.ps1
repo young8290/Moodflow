@@ -22,7 +22,8 @@ $configDir=Join-Path $bin 'userdata'
 New-Item -ItemType Directory -Path $configDir | Out-Null
 # Exercise the production watchdog race as well as explicit second-instance wakes.
 $autostart = if ($DataRecovery) { 'false' } else { 'true' }
-[IO.File]::WriteAllText((Join-Path $configDir 'config.toml'),"[moodflow]`nenabled = true`nhub_autostart = $autostart`n")
+$clipboardConfig = if ($env:MF_ACCEPTANCE_CLIPBOARD -ceq '1') { "`n[clipboard]`nenabled = true`n" } else { '' }
+[IO.File]::WriteAllText((Join-Path $configDir 'config.toml'),"[moodflow]`nenabled = true`nhub_autostart = $autostart`n$clipboardConfig")
 $hubData=Join-Path $user 'hub'
 $webview=Join-Path $fixture 'webview'
 foreach ($name in @('temp','webview')) {

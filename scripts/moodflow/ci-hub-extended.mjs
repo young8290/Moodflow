@@ -7,6 +7,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { qrRows, verifyCaptureMedia } from './ci-hub-capture-media.mjs'
+import { verifyClipboard } from './ci-hub-clipboard.mjs'
 
 const execFileAsync = promisify(execFile)
 
@@ -31,6 +32,10 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed, cli
   const workspace = (method, payload) => call('workspace_request', method, payload)
   const vault = (method, payload) => call('vault_request', method, payload)
   const sync = (method, payload) => call('sync_request', method, payload)
+
+  if (process.env.MF_ACCEPTANCE_CLIPBOARD === '1') {
+    await verifyClipboard({ call, evaluate, page, passed, click, input, wait })
+  }
 
   if (process.env.MF_ACCEPTANCE_INPUT_TOOLS === '1') {
     const ime = (method,payload) => call('ime_tools',method,payload)
