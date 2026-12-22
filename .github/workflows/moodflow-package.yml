@@ -304,6 +304,7 @@ jobs:
         working-directory: Moodflow
         env:
           MF_ACCEPTANCE_BUFFER_NAV: '1'
+          MF_ACCEPTANCE_CAPTURE: '1'
         run: ./scripts/moodflow/ci-hub-smoke.ps1 -Payload (Join-Path $PWD 'build') -Extended
       - name: 上传界面验收记录
         if: always()

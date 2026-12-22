@@ -58,7 +58,7 @@ $ui = Get-Content -LiteralPath (Join-Path $work 'Moodflow-Hub-UI/hub-ui-smoke.js
 $processes = Get-Content -LiteralPath (Join-Path $work 'Moodflow-Hub-UI/hub-ui-processes.json') -Raw | ConvertFrom-Json
 if ($install.failure -or $install.setupSha256 -cne $distribution.setup.sha256 -or @($install.tests).Count -ne 6 -or
     @($install.dllRegistrations).Count -ne 2 -or @($install.dllRegistrations | Where-Object { -not $_.copyMatches -or -not $_.appPackagesReadExecute -or -not $_.restrictedPackagesReadExecute }).Count) { throw 'Installer acceptance evidence is incomplete.' }
-$expectedUiChecks = @('library-save','library-reload','offline-dictionary','vault-native-roundtrip','workspace-local-note','offline-latex-and-consent','explicit-buffer-roundtrip','capture-entry','sync-entry','background-wake-keeps-onboarding','library-markdown-roundtrip-and-conflict','citation-offline-bibtex-roundtrip','vault-encrypted-backup-and-native-lock','sync-real-encrypted-folder-and-idempotent-run','workspace-real-conpty-navigate-and-end','buffer-tools-mfp-opens-packaged-pages')
+$expectedUiChecks = @('library-save','library-reload','offline-dictionary','vault-native-roundtrip','workspace-local-note','offline-latex-and-consent','explicit-buffer-roundtrip','capture-entry','sync-entry','background-wake-keeps-onboarding','capture-packaged-window-screenshot-export-and-ocr','library-markdown-roundtrip-and-conflict','citation-offline-bibtex-roundtrip','vault-encrypted-backup-and-native-lock','sync-real-encrypted-folder-and-idempotent-run','workspace-real-conpty-navigate-and-end','buffer-tools-mfp-opens-packaged-pages')
 if ($ui.failure -or @($ui.checks).Count -ne $expectedUiChecks.Count -or @($expectedUiChecks | Where-Object { $_ -cnotin $ui.checks }).Count -or $processes.hubExited -or $processes.hubWindowHung -or -not $processes.backgroundWakeExited -or $processes.backgroundWakeExitCode -ne 0) { throw 'Native window acceptance evidence is incomplete.' }
 $tokens = [ordered]@{ordinary='0:0';appcontainer='1:0';lpac='1:1'}
 foreach ($kind in $tokens.Keys) {
@@ -94,7 +94,7 @@ Moodflow Windows $Version 公开测试版
 - AI 联网、加密同步需用户自行配置服务。正式市场源、多屏及部分第三方应用仍在进一步验收。请勿将测试版作为重要资料的唯一副本。$upgradeNotes
 <!-- user-facing:end -->
 
-自动验证：六阶段安装卸载、十六项打包界面及原生调用（含文献导入导出、加密密码备份、加密文件夹同步、PowerShell 和 Buffer 工具导航）、普通/AppContainer/LPAC 三类真实 TSF 宿主、双架构 COM 权限、便携文件完整性和便携启动、停止、重启均已通过。
+自动验证：六阶段安装卸载、十七项打包界面及原生调用（含截图与 OCR、文献导入导出、加密密码备份、加密文件夹同步、PowerShell 和 Buffer 工具导航）、普通/AppContainer/LPAC 三类真实 TSF 宿主、双架构 COM 权限、便携文件完整性和便携启动、停止、重启均已通过。
 
 构建来源：https://github.com/$repo/actions/runs/$RunId
 对应源码：$($run.head_sha)
