@@ -20,7 +20,7 @@ use windows_capture::{
         VideoSettingsSubType,
     },
     frame::Frame,
-    graphics_capture_api::InternalCaptureControl,
+    graphics_capture_api::{GraphicsCaptureApi, InternalCaptureControl},
     monitor::Monitor,
     settings::{
         ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings,
@@ -492,16 +492,28 @@ fn settings(
     flags: Flags,
     item: CaptureTarget,
 ) -> Settings<Flags, CaptureTarget> {
+    // Older Windows builds reject optional WGC properties altogether. Capture
+    // keeps the system border and uses the frame callback's own rate limit.
     Settings::new(
         item,
-        if request.cursor {
+        if !GraphicsCaptureApi::is_cursor_settings_supported().unwrap_or(false) {
+            CursorCaptureSettings::Default
+        } else if request.cursor {
             CursorCaptureSettings::WithCursor
         } else {
             CursorCaptureSettings::WithoutCursor
         },
-        DrawBorderSettings::WithBorder,
-        SecondaryWindowSettings::Include,
-        MinimumUpdateIntervalSettings::Custom(Duration::from_millis(67)),
+        DrawBorderSettings::Default,
+        if GraphicsCaptureApi::is_secondary_windows_supported().unwrap_or(false) {
+            SecondaryWindowSettings::Include
+        } else {
+            SecondaryWindowSettings::Default
+        },
+        if GraphicsCaptureApi::is_minimum_update_interval_supported().unwrap_or(false) {
+            MinimumUpdateIntervalSettings::Custom(Duration::from_millis(67))
+        } else {
+            MinimumUpdateIntervalSettings::Default
+        },
         DirtyRegionSettings::Default,
         ColorFormat::Rgba8,
         flags,
