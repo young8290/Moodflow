@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFile, readdir, stat } from 'node:fs/promises'
+import { readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -101,24 +101,41 @@ export async function verifyCaptureScroll({ capture, native, target, testDir, ev
     await closed
   }
 
+  const storage = path.join(fixture, 'bin', 'localdata', 'hub', 'capture')
+  await verifyRecordingStop({ capture, native, target, testDir, passed, wait, storage })
+  if (process.env.MF_ACCEPTANCE_CAPTURE_PASSWORD === '1') {
+    await verifyPasswordCancellation({ capture, native, target, passed, wait, storage })
+  }
+}
+
+async function waitForWriting(storage) {
+  const deadline = Date.now() + 7000
+  while (Date.now() < deadline) {
+    for (const name of await readdir(storage)) {
+      if (!name.startsWith('capture-work-')) continue
+      const partial = await stat(path.join(storage, name, 'output.gif')).catch((error) => {
+        if (error.code !== 'ENOENT') throw error
+        return null
+      })
+      if (partial?.size > 1000) return
+    }
+    await delay(100)
+  }
+  assert.fail('The native recorder did not start writing GIF frames')
+}
+
+async function cleanRecording(capture, wait) {
+  if ((await capture('status')).running) {
+    await capture('abort')
+    await wait(`window.__TAURI_INTERNALS__.invoke('capture_request',{method:'status',payload:'{}'}).then(JSON.parse).then(value=>!value.running)`, 'Recorder did not exit after cleanup')
+  }
+}
+
+async function verifyRecordingStop({ capture, native, target, testDir, passed, wait, storage }) {
   const before = (await capture('list')).assets.map((item) => item.id)
   const recording = native('capture_request', 'start', { request: { operation: 'record', target, seconds: 10, gif: true } })
   try {
-    const storage = path.join(fixture, 'bin', 'localdata', 'hub', 'capture')
-    const deadline = Date.now() + 7000
-    let writing = false
-    while (!writing && Date.now() < deadline) {
-      for (const name of await readdir(storage)) {
-        if (!name.startsWith('capture-work-')) continue
-        const partial = await stat(path.join(storage, name, 'output.gif')).catch((error) => {
-          if (error.code !== 'ENOENT') throw error
-          return null
-        })
-        writing ||= partial?.size > 1000
-      }
-      if (!writing) await delay(100)
-    }
-    assert(writing, 'The native recorder did not start writing GIF frames')
+    await waitForWriting(storage)
     assert((await capture('stop')).stopped)
     const result = await recording
     assert(result.ok, `Graceful stop returned ${result.code}`)
@@ -134,10 +151,90 @@ export async function verifyCaptureScroll({ capture, native, target, testDir, ev
     assert.equal(createHash('sha256').update(bytes).digest('hex'), asset.sha256)
     await passed('capture-graceful-stop-finalizes-and-publishes-shortened-recording')
   } finally {
-    const status = await capture('status')
-    if (status.running) {
-      await capture('abort')
-      await wait(`window.__TAURI_INTERNALS__.invoke('capture_request',{method:'status',payload:'{}'}).then(JSON.parse).then(value=>!value.running)`, 'Recorder did not exit after cleanup')
+    await cleanRecording(capture, wait)
+  }
+}
+
+const passwordWindow = String.raw`
+$ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+$window=[Windows.Forms.Form]::new()
+$window.Text='Moodflow synthetic private field'
+$window.TopMost=$true
+$window.StartPosition=[Windows.Forms.FormStartPosition]::CenterScreen
+$edit=[Windows.Forms.TextBox]::new()
+$edit.UseSystemPasswordChar=$true
+$edit.Dock=[Windows.Forms.DockStyle]::Top
+$window.Controls.Add($edit)
+$poll=[Windows.Forms.Timer]::new()
+$poll.Interval=100
+$started=$false
+$confirmed=$false
+$poll.Add_Tick({
+  if (-not $script:started -and [IO.File]::Exists($env:MF_CAPTURE_TEST_FOCUS)) {
+    $script:started=$true
+    $window.Show()
+    $window.Activate()
+    $edit.Focus() | Out-Null
+  }
+  if ($script:started -and -not $script:confirmed) {
+    $element=[Windows.Automation.AutomationElement]::FocusedElement
+    if ($element -and $element.Current.ProcessId -eq $PID -and $element.Current.IsPassword) {
+      $script:confirmed=$true
+      [Console]::WriteLine('PASSWORD FOCUSED')
     }
   }
+})
+$poll.Start()
+try {
+  [Console]::WriteLine('WAITING')
+  [Windows.Forms.Application]::Run()
+} finally { $poll.Dispose(); $window.Dispose() }
+`
+
+async function verifyPasswordCancellation({ capture, native, target, passed, wait, storage }) {
+  const focusFile = path.join(path.dirname(storage), 'focus-synthetic-password')
+  const args = ['-NoProfile', '-NonInteractive', '-STA', '-EncodedCommand', Buffer.from(passwordWindow, 'utf16le').toString('base64')]
+  const child = spawn('powershell.exe', args, {
+    env: { ...process.env, MF_CAPTURE_TEST_FOCUS: focusFile },
+    windowsHide: false,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const closed = new Promise((resolve) => child.once('close', resolve))
+  let output = ''
+  let diagnostics = ''
+  child.stdout.on('data', (data) => { output = (output + data).slice(-100) })
+  child.stderr.on('data', (data) => { diagnostics = (diagnostics + data).slice(-500) })
+  child.on('error', (error) => { diagnostics = String(error.message).slice(0, 500) })
+  async function waitMarker(marker, timeout) {
+    const deadline = Date.now() + timeout
+    while (!output.includes(marker) && Date.now() < deadline) {
+      assert.equal(child.exitCode, null, `Synthetic password fixture exited: ${diagnostics}`)
+      await delay(100)
+    }
+    assert(output.includes(marker), `Synthetic password fixture did not report ${marker}: ${diagnostics}`)
+  }
+  const before = (await capture('list')).assets.map((item) => item.id)
+  try {
+    await waitMarker('WAITING', 25000)
+    const recording = native('capture_request', 'start', { request: { operation: 'record', target, seconds: 10, gif: true } })
+    await waitForWriting(storage)
+    const start = Date.now()
+    await writeFile(focusFile, '')
+    await waitMarker('PASSWORD FOCUSED', 4500)
+    const result = await recording
+    assert(!result.ok && ['capture.cancelled', 'capture.privacy'].includes(result.code), `Password focus returned ${result.code ?? 'success'}`)
+    assert(Date.now() - start < 6500, 'Recording did not stop promptly after password focus')
+  } finally {
+    child.kill()
+    await closed
+    await cleanRecording(capture, wait)
+  }
+  await delay(700)
+  assert(!(await capture('status')).running, 'Capture resumed after password focus ended')
+  assert.deepEqual((await capture('list')).assets.map((item) => item.id), before)
+  assert(!(await readdir(storage)).some((name) => name.startsWith('capture-work-')), 'Partial recording remained in the capture work directory')
+  await passed('capture-password-focus-discards-recording-and-does-not-resume')
 }
