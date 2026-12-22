@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { CommandError } from '@/api'
 import WorkspaceTerminal from './WorkspaceTerminal.vue'
 
 const mocks = vi.hoisted(() => ({ call: vi.fn(), inputs: [] as ((text: string) => void)[], osc: vi.fn() }))
@@ -75,4 +76,15 @@ it('drops queued input after pause and reattach without ending the native proces
   expect(inputs[0]![1]).toMatchObject({ id: 'fixture-a' })
   wrapper.unmount()
   expect(mocks.call.mock.calls.some(([method]) => method === 'terminal_end')).toBe(false)
+})
+
+it('recognizes an idle native session without displaying an error', async () => {
+  mocks.call.mockRejectedValueOnce(
+    new CommandError({ code: 'workspace.no_terminal', message_key: 'workspace.no_terminal' }),
+  )
+  const wrapper = mount(WorkspaceTerminal, { props: { id: 'fixture-a', paused: false } })
+  await flushPromises()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(wrapper.findAll('.actions button')).toHaveLength(2)
+  wrapper.unmount()
 })

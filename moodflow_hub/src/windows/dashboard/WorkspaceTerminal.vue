@@ -4,6 +4,7 @@ import { open, confirm } from '@tauri-apps/plugin-dialog'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
+import { CommandError } from '@/api'
 import { errorText, t } from '@/i18n'
 import { workspaceCall as call } from './workspaceTypes'
 const props = defineProps<{ id: string; paused: boolean; archived?: boolean }>()
@@ -68,9 +69,10 @@ async function poll(mine: number): Promise<void> {
     if (result.data) terminal?.write(Uint8Array.from(atob(result.data), (c) => c.charCodeAt(0)))
   } catch (e) {
     if (mine !== generation || props.paused || disposed) return
-    if ((e as { code?: string })?.code === 'workspace.no_terminal') {
+    if (e instanceof CommandError && e.ui.code === 'workspace.no_terminal') {
       exists.value = false
       running.value = false
+      error.value = ''
     } else error.value = errorText(e)
   }
   if (mine === generation && !props.paused && !disposed)
