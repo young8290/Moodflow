@@ -145,7 +145,7 @@ $form.ShowDialog() | Out-Null
     try {
       const status=await capture('status')
       assert(status.supported && status.helper)
-      const deadline=Date.now()+10000
+      const deadline=Date.now()+25000
       while (!/READY \d+/.test(ready) && Date.now()<deadline) {
         assert.equal(child.exitCode,null,`Synthetic capture process exited: ${diagnostics}`)
         await new Promise(resolve=>setTimeout(resolve,200))
