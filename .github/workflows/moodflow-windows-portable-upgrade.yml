@@ -1,0 +1,23 @@
+name: Windows Portable Upgrade
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 验证便携版部署页面的原地升级
+        shell: pwsh
+        run: ./scripts/moodflow/ci-portable-upgrade.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Moodflow-Portable-Upgrade
+          path: |
+            dist/portable-upgrade.json
+            dist/portable-upgrade-*.png
+          if-no-files-found: error
