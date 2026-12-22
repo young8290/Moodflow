@@ -56,3 +56,7 @@
 [0.124.1-beta.2](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.2) 新候选已通过上述相同的 Windows 验收。跨版本升级复验 [50962539904](https://github.com/young8290/Moodflow/actions/runs/50962539904) 确认安装版从 beta.1 原地升级后保持自定义资料目录及六个工具模块数据、七个组件产品版本均更新、双架构系统 COM 副本与新版本哈希相同、卸载保留资料。真实设置程序公开更新检查 [50963519128](https://github.com/young8290/Moodflow/actions/runs/50963519128) 确认旧版发现新版及新版已为最新。便携 ZIP 原地跨版本更新 [50964633926](https://github.com/young8290/Moodflow/actions/runs/50964633926) 通过实际启动器 UI、系统文件选择与确认、七个组件版本及启动检查、userdata/localdata 标记保留。原始截图和 JSON 在本机发行证据目录。上表的第三方应用、硬件、外部账号项目继续验收。
 
 beta.2 实际公网 ZIP 的扩展验收 [51007383808](https://github.com/young8290/Moodflow/actions/runs/51007383808) 十五项通过，包含原生 Markdown/BibTeX 往返、旧 revision 拒绝覆盖、密码库密文备份与锁定、加密目录同步及幂等、PowerShell 输出与切页继续运行、明确结束。使用合成独立数据，通过真实 Tauri 调用与终端渲染检查。原始摘要随 beta.2 附件 `hub-ui-smoke.json` 发布。终端空闲提示另有前端修复，进入 beta.3。
+
+[0.124.1-beta.3](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.3) 的 [完整发布验收](https://github.com/young8290/Moodflow/actions/runs/51012575718) 包含从 beta.2 原地升级保留资料、六阶段安装卸载、三类 TSF 与十五项原生运行。四个 Hub 进程同时冷启动收敛为一个，后台重复唤起返回成功。真实 [便携启动、停止、重启](https://github.com/young8290/Moodflow/actions/runs/51016815135) 通过。本机签名前中转与原始记录目录见 [交付清单](../design/xsime-windows-delivery.md)。
+
+真实设置程序的 [公网更新检查](https://github.com/young8290/Moodflow/actions/runs/51021352190) 确认 beta.2 发现 beta.3，beta.3 显示已是最新。使用两个公网 ZIP 的 [便携启动器升级](https://github.com/young8290/Moodflow/actions/runs/51021359341) 通过实际文件选择与确认，七个组件替换完成，核心正常启动，userdata 和 localdata 均保留。两份摘要已附在 beta.3 发布页。

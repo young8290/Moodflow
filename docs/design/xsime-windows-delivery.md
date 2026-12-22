@@ -25,9 +25,18 @@
 
 ## Windows 公开测试版
 
-[0.124.1-beta.2](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.2) 已发布，源码 `a39d3750f46d4e6f767149e9a7ef0fdbf3c4c2db`，设置端 `1c95a0af6d931e31803e6b83daa230d89d6f2e5f`。构建 [50958590037](https://github.com/young8290/Moodflow/actions/runs/50958590037) 的安装包、六阶段安装卸载、十项原生界面和三类 TSF 宿主成功。其初次跨版本验收因以隐藏窗口方式启动 quiet 向导而超时，保留失败记录；改为正常窗口方式重验同一 SHA-256 安装包 [50962539904](https://github.com/young8290/Moodflow/actions/runs/50962539904)，四项全部通过，无需重启。便携验收 [50961903200](https://github.com/young8290/Moodflow/actions/runs/50961903200) 全部通过。设置程序 [50958547196](https://github.com/young8290/moodflow-setting/actions/runs/50958547196) 1,466 项通过、5 项明确忽略；公开客户端在线检查 [50963519128](https://github.com/young8290/Moodflow/actions/runs/50963519128) 验证 beta.1 发现 beta.2、beta.2 已是最新。
+[0.124.1-beta.3](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.3) 已发布，源码 `2e3da19bf407caba49025717d650c509e79a9cc2`。终端空闲状态提示以及 Windows Hub 多进程冷启动竞态已修复。初次候选 [51007771891](https://github.com/young8290/Moodflow/actions/runs/51007771891) 捕获到两个 Hub 同时初始化。重建后的 [51012575718](https://github.com/young8290/Moodflow/actions/runs/51012575718) 通过四路冷启动唯一实例、后台唤起、十五项运行验收、六阶段安装卸载、从 beta.2 保留用户资料升级及三类真实 TSF 宿主。[便携运行验收](https://github.com/young8290/Moodflow/actions/runs/51016815135) 通过注册、设置、停止注销及保留数据重启。无认证公网下载的字节与验证通过的产物一致。
 
 | 最新公开发行资产 | 字节 | SHA-256 |
+|---|---|---|
+| `Moodflow-Setup-0.124.1-beta.3.exe` | 49,612,439 | `c47c3fb4d02f7f596f68d5aa0aa598122fd2f82eb925aaa90c6d906b3f4b0235` |
+| `Moodflow-Portable-0.124.1-beta.3.zip` | 58,024,884 | `068457fdf62e89dadf309ca977c28ed6ab92f1e5153a7712ab6cb0f917590f8e` |
+
+签名前中转包和原始验收记录在 `dist/public-0.124.1-beta.3-51012575718/`。主仓 [输入法 CI](https://github.com/young8290/Moodflow/actions/runs/51012575443) 及 [Hub CI](https://github.com/young8290/Moodflow/actions/runs/51012575536) 通过。
+
+[0.124.1-beta.2](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.2) 已发布，源码 `a39d3750f46d4e6f767149e9a7ef0fdbf3c4c2db`，设置端 `1c95a0af6d931e31803e6b83daa230d89d6f2e5f`。构建 [50958590037](https://github.com/young8290/Moodflow/actions/runs/50958590037) 的安装包、六阶段安装卸载、十项原生界面和三类 TSF 宿主成功。其初次跨版本验收因以隐藏窗口方式启动 quiet 向导而超时，保留失败记录；改为正常窗口方式重验同一 SHA-256 安装包 [50962539904](https://github.com/young8290/Moodflow/actions/runs/50962539904)，四项全部通过，无需重启。便携验收 [50961903200](https://github.com/young8290/Moodflow/actions/runs/50961903200) 全部通过。设置程序 [50958547196](https://github.com/young8290/moodflow-setting/actions/runs/50958547196) 1,466 项通过、5 项明确忽略；公开客户端在线检查 [50963519128](https://github.com/young8290/Moodflow/actions/runs/50963519128) 验证 beta.1 发现 beta.2、beta.2 已是最新。
+
+| 公开发行资产 | 字节 | SHA-256 |
 |---|---:|---|
 | `Moodflow-Setup-0.124.1-beta.2.exe` | 49,613,162 | `d1e06218909ffc734697c88b6797ea4d895b4110aad3ddccb3c74829507438e6` |
 | `Moodflow-Portable-0.124.1-beta.2.zip` | 58,020,620 | `fc0e5a6a2f55fac1533a7fdc071e2d5987a26b50ca1b7e00ac336c8f151f7ce5` |
@@ -83,7 +92,7 @@
 
 | 组件 | 固定来源与审阅入口 |
 |---|---|
-| 主仓 | [Windows PR #109](https://github.com/young8290/Moodflow/pull/109) 已合并；beta.2 固定 `a39d3750f46d4e6f767149e9a7ef0fdbf3c4c2db` |
+| 主仓 | [Windows PR #109](https://github.com/young8290/Moodflow/pull/109) 已合并；beta.3 固定 `2e3da19bf407caba49025717d650c509e79a9cc2` |
 | 设置程序 | `1c95a0af6d931e31803e6b83daa230d89d6f2e5f`，通信修复、beta 更新发现及限流回退；GPL-3.0 来源和图标许可保留 |
 | 便携启动器 | `28f9600c20bfc943cd46102856082fafc18653c5`，[#1](https://github.com/young8290/moodflow-portable/pull/1) 已由维护者合并；MIT 许可保留 |
 | 安装器 | `c7d0d0cd50c036f2405e3fb457e9863d1300e87e`，[#2](https://github.com/young8290/wind-installer/pull/2) 已合并；产品身份由清单定义 |
