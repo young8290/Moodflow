@@ -45,11 +45,12 @@ $form.BackColor=[Drawing.Color]::White
 $form.Controls.Add($label)
 $form.ShowDialog() | Out-Null
 `
-    const specimen=path.join(testDir,'capture-window.ps1')
-    await writeFile(specimen,script)
-    const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-STA','-File',specimen],{windowsHide:true,stdio:'ignore'})
+    const encoded=Buffer.from(script,'utf16le').toString('base64')
+    const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-STA','-EncodedCommand',encoded],{windowsHide:true,stdio:['ignore','ignore','pipe']})
     const closed=new Promise(resolve=>child.once('close',resolve))
     child.on('error',()=>{})
+    let diagnostics=''
+    child.stderr.on('data',data=>{ diagnostics=(diagnostics+data.toString()).slice(-500) })
     try {
       const status=await capture('status')
       assert(status.supported && status.helper)
@@ -57,13 +58,14 @@ $form.ShowDialog() | Out-Null
       let ocrAvailable=false
       const deadline=Date.now()+10000
       while (Date.now()<deadline) {
+        assert.equal(child.exitCode,null,`Synthetic capture process exited: ${diagnostics}`)
         const result=await capture('targets')
         window=result.windows.find(item=>item.title===title && item.pid===child.pid)
         ocrAvailable=result.ocr_available
         if (window) break
         await new Promise(resolve=>setTimeout(resolve,200))
       }
-      assert(window,'Could not enumerate the owned synthetic capture window')
+      assert(window,`Could not enumerate the owned synthetic capture window: ${diagnostics}`)
       const target={kind:'window',hwnd:window.hwnd,pid:window.pid}
       const {asset}=await capture('start',{request:{operation:'screenshot',target}})
       assert.equal(asset.extension,'png')
