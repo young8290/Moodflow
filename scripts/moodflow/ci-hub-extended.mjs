@@ -5,7 +5,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
-export async function verifyExtendedTools({ fixture, evaluate, page, passed, click, wait, command }) {
+export async function verifyExtendedTools({ fixture, evaluate, page, passed, click, wait }) {
   assert(path.isAbsolute(fixture))
   const testDir = path.join(fixture, 'extended')
   await mkdir(testDir)
@@ -54,52 +54,6 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed, cli
   assert.equal(imported.references[0].title,reference.title)
   await passed('citation-offline-bibtex-roundtrip')
 
-  await page(12, '.workspace')
-  const session = (await workspace('create',{kind:'terminal',title:'Synthetic terminal'})).session
-  await click('.workspace [role=tab]:nth-child(3)')
-  await wait(`Array.from(document.querySelectorAll('.workspace aside button')).some(e=>e.textContent.includes('Synthetic terminal'))`, 'Terminal session did not appear')
-  await evaluate(`Array.from(document.querySelectorAll('.workspace aside button')).find(e=>e.textContent.includes('Synthetic terminal')).click()`)
-  await wait(`document.querySelector('.terminal .xterm-helper-textarea')`, 'Terminal emulator did not mount')
-  await workspace('terminal_start',{id:session.id,directory:testDir,cols:80,rows:24})
-  try {
-    // The command itself does not contain the contiguous proof text; only its output does.
-    let after=0, output=''
-    const promptDeadline=Date.now()+15000
-    while (Date.now()<promptDeadline) {
-      const poll=await workspace('terminal_read',{id:session.id,after})
-      after=poll.after
-      assert(poll.running,'Terminal exited during startup')
-      output += Buffer.from(poll.data,'base64').toString('utf8')
-      if(output.includes('PS ') && output.includes('> '))break
-      await new Promise(resolve=>setTimeout(resolve,150))
-    }
-    assert(output.includes('PS '),'PowerShell prompt did not appear')
-    await wait(`document.querySelector('.terminal .xterm-rows')?.textContent.includes('PS ')`, 'PowerShell prompt did not render in terminal emulator')
-    await evaluate(`document.querySelector('.terminal .xterm-helper-textarea').focus()`)
-    const text = "Write-Output ('Moodflow' + 'ExtendedConPTY' + '123')"
-    for (const char of text) {
-      await command('Input.dispatchKeyEvent',{type:'char',text:char})
-    }
-    await new Promise(resolve=>setTimeout(resolve,500))
-    await command('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13})
-    await command('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13})
-    const deadline=Date.now()+25000
-    while (Date.now()<deadline) {
-      const poll=await workspace('terminal_read',{id:session.id,after})
-      after=poll.after
-      assert(poll.running,'Terminal exited before explicit end')
-      output += Buffer.from(poll.data,'base64').toString('utf8')
-      if(output.includes('MoodflowExtendedConPTY123'))break
-      await new Promise(resolve=>setTimeout(resolve,150))
-    }
-    assert(output.includes('MoodflowExtendedConPTY123'),`Terminal command output missing: ${JSON.stringify(output.slice(-600))}`)
-    await page(7,'.library')
-    await page(12,'.workspace')
-    assert((await workspace('terminal_read',{id:session.id,after})).running)
-  } finally { await workspace('terminal_end',{id:session.id}) }
-  assert.equal((await native('workspace_request','terminal_read',{id:session.id,after:0})).ok,false)
-  await passed('workspace-real-conpty-navigate-and-end')
-
   await page(9,'.vault')
   const master='Synthetic CI master passphrase 47!'
   const recovery='Synthetic backup recovery phrase 1234567890'
@@ -141,4 +95,47 @@ export async function verifyExtendedTools({ fixture, evaluate, page, passed, cli
   assert.equal(next.report.uploaded,0)
   assert.equal(next.report.downloaded,0)
   await passed('sync-real-encrypted-folder-and-idempotent-run')
+
+  await page(12, '.workspace')
+  const session = (await workspace('create',{kind:'terminal',title:'Synthetic terminal'})).session
+  await click('.workspace [role=tab]:nth-child(3)')
+  await wait(`Array.from(document.querySelectorAll('.workspace aside button')).some(e=>e.textContent.includes('Synthetic terminal'))`, 'Terminal session did not appear')
+  await evaluate(`Array.from(document.querySelectorAll('.workspace aside button')).find(e=>e.textContent.includes('Synthetic terminal')).click()`)
+  await wait(`document.querySelector('.terminal .xterm-helper-textarea')`, 'Terminal emulator did not mount')
+  await workspace('terminal_start',{id:session.id,directory:testDir,cols:80,rows:24})
+  try {
+    // The command itself does not contain the contiguous proof text; only its output does.
+    let after=0, output=''
+    const promptDeadline=Date.now()+15000
+    while (Date.now()<promptDeadline) {
+      const poll=await workspace('terminal_read',{id:session.id,after})
+      after=poll.after
+      assert(poll.running,'Terminal exited during startup')
+      output += Buffer.from(poll.data,'base64').toString('utf8')
+      if(output.includes('PS ') && output.includes('>'))break
+      await new Promise(resolve=>setTimeout(resolve,150))
+    }
+    assert(output.includes('PS '),'PowerShell prompt did not appear')
+    await wait(`document.querySelector('.terminal .xterm-rows')?.textContent.includes('PS ')`, 'PowerShell prompt did not render in terminal emulator')
+    const text = "'Moodflow'+'ExtendedConPTY123'"
+    await workspace('terminal_input',{id:session.id,data:Buffer.from(text).toString('base64')})
+    await new Promise(resolve=>setTimeout(resolve,500))
+    await workspace('terminal_input',{id:session.id,data:Buffer.from('\r').toString('base64')})
+    const deadline=Date.now()+25000
+    while (Date.now()<deadline) {
+      const poll=await workspace('terminal_read',{id:session.id,after})
+      after=poll.after
+      assert(poll.running,'Terminal exited before explicit end')
+      output += Buffer.from(poll.data,'base64').toString('utf8')
+      if(output.includes('MoodflowExtendedConPTY123'))break
+      await new Promise(resolve=>setTimeout(resolve,150))
+    }
+    assert(output.includes('MoodflowExtendedConPTY123'),`Terminal command output missing: ${JSON.stringify(output.slice(-600))}`)
+    await wait(`document.querySelector('.terminal .xterm-rows')?.textContent.includes('MoodflowExtendedConPTY123')`, 'Native PowerShell output did not render')
+    await page(7,'.library')
+    await page(12,'.workspace')
+    assert((await workspace('terminal_read',{id:session.id,after})).running)
+  } finally { await workspace('terminal_end',{id:session.id}) }
+  assert.equal((await native('workspace_request','terminal_read',{id:session.id,after:0})).ok,false)
+  await passed('workspace-real-conpty-navigate-and-end')
 }

@@ -36,7 +36,7 @@ function Start-Owned([string]$Name,[string[]]$Arguments) {
     $info.WindowStyle=$(if ($Name -ceq 'moodflow_hub.exe') { [Diagnostics.ProcessWindowStyle]::Normal } else { [Diagnostics.ProcessWindowStyle]::Hidden })
     $info.WorkingDirectory=$bin
     $info.Environment.Clear()
-    foreach ($key in @('SystemRoot','WINDIR','PATH','ProgramFiles','ProgramFiles(x86)','ProgramData','CommonProgramFiles','CommonProgramFiles(x86)','USERPROFILE','LOCALAPPDATA','APPDATA')) {
+    foreach ($key in @('SystemRoot','WINDIR','PATH','PATHEXT','ComSpec','PSModulePath','HOMEDRIVE','HOMEPATH','ProgramFiles','ProgramFiles(x86)','ProgramData','CommonProgramFiles','CommonProgramFiles(x86)','USERPROFILE','LOCALAPPDATA','APPDATA')) {
         if ([Environment]::GetEnvironmentVariable($key)) { $info.Environment[$key]=[Environment]::GetEnvironmentVariable($key) }
     }
     # WebView2 uses the real Windows profile/known-folder identity. Business data,
