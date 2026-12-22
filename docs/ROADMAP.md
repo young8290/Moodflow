@@ -11,9 +11,9 @@
 - **Moodflow 陪伴（Hub）**：产品书 V1.0 的 P0 / P1 功能大多已实现，多项未经真机与真实 AI 接口验收（见各角色交接文档）。
 - **XSIME 吸收（ADR 0056）**：Windows 一期已接入完整公开测试包，真实 TSF 宿主及输入核心验收通过；部分第三方软件与物理键盘场景待补验。
 - **Android（ADR 0056）**：骨架与词库打包在 `main`；键盘与设置换成 XSIME 界面在 PR #100（CI 全绿、未合入、**未真机验证**）。
-- **XSIME 吸收二期（ADR 0057）**：Windows 工作区、Capsule 资料库与捕获、密码库、同步、LaTeX、文献引用、AI 与翻译、插件市场页已进入免费未签名 [Windows 0.124.1-beta.1](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.1)。具体交付与未验收项目见 [Windows 交付清单](design/xsime-windows-delivery.md)。Android 延后。
+- **XSIME 吸收二期（ADR 0057）**：Windows 工作区、Capsule 资料库与捕获、密码库、同步、LaTeX、文献引用、AI 与翻译、插件市场页已进入免费未签名 [Windows 0.124.1-beta.2](https://github.com/young8290/Moodflow/releases/tag/v0.124.1-beta.2)。具体交付与未验收项目见 [Windows 交付清单](design/xsime-windows-delivery.md)。Android 延后。
 - **插件（ADR 0054）**：沙箱、注册表、签名市场客户端、Windows 插件管理页已接入，公开 [moodflow-plugins](https://github.com/young8290/moodflow-plugins) 索引仓库的初始审核 CI 已通过，正式签名密钥与插件上架待配置。
-- **发布状态**：首发安装、卸载、便携启动及重启、原生 Hub 和三类真实 TSF 宿主验收已通过。仍需真实多屏与不同设备、第三方应用、实际 AI 及存储账户的验收，以及可信代码签名证书和安全评审。
+- **发布状态**：安装、卸载、跨版本原地升级、便携启动/重启与 ZIP 更新、十五项原生 Hub 功能和三类真实 TSF 宿主验收已通过。仍需真实多屏与不同设备、第三方应用、实际 AI 及存储账户的验收，以及可信代码签名证书和安全评审。
 
 ## 2. 仓库规模（2026-10-18）
 
@@ -34,7 +34,7 @@
 
 | 平台 | 形态 | 现状 | 主要缺口 |
 |---|---|---|---|
-| **Windows 10/11** | TSF 输入法 + Rust 服务 + Hub | 主平台，功能最全；安装包流水线在做（交接 A-10） | 新功能未真机验收；TSF 端到端自动测试没有；安装器在外部仓 |
+| **Windows 10/11** | TSF 输入法 + Rust 服务 + Hub | 主平台，免费未签名公开测试版已发布，安装升级和真实 TSF 验收通过 | 部分第三方应用、硬件及真实账户待验；可信签名及安全评审待完成 |
 | **Android** | `InputMethodService` + 设置应用 + JNI 直调 headless 协调器 | 预览；只有 CI 产出的 debug APK | 未真机验证；没有正式签名与发布；无 Hub；缺口见 §6.3 |
 | macOS | Swift IMKit | 能用，有缺口；不在当前计划内 | 诊断 HUD 缺；英文模式打字统计延后；部分 `UiCommand` 未转发（`moodflow_macos/AGENTS.md` 记 37/51，枚举现已 62 个） |
 | Linux | Fcitx5 插件（X11）+ deb 打包 | 能用（2026-10-02 合入 main）；不在当前计划内 | 原生 Wayland 候选窗未做（XWayland 下位置不对）；不支持多显示器工作区；无软键盘、HUD、按应用配置、全局热键（设计如此） |
@@ -140,9 +140,9 @@
 | 1 | Buffer 上的 AI 生成 / 润色（复用 Hub AI 配置，做成 `BufferAction` 插件） | 计划 §10.4 B1 |
 | 2 | 实时翻译（先定本机模型还是 Hub AI 渠道） | B2 |
 
-### 6.5b XSIME 吸收二期（ADR 0057，全部未开工）
+### 6.5b XSIME 吸收二期（ADR 0057）
 
-详见 [xsime-extended-plan.md](design/xsime-extended-plan.md)，工作量粗估约 1,410 小时。
+原始阶段估算见 [xsime-extended-plan.md](design/xsime-extended-plan.md)。Windows 实现、已通过的运行验收及剩余评审见 [Windows 交付清单](design/xsime-windows-delivery.md)。下表保留跨平台规划及原始估算，Android 延后。
 
 | 阶段 | 内容 | 估算（h） |
 |---|---|---|
