@@ -32,6 +32,6 @@ Hub 每 50 ms 检查取消和本地隐私，核心许可最长有效一秒；首
 
 常规测试只使用合成图像／二维码、临时目录和模拟前端事件，不读取用户桌面。已覆盖 PNG 解码、QR 往返、视频颜色／行序、GIF 时长、滚动精确重叠、睡眠撤销、保留压力与租约、外部篡改和损坏索引保护、暂停后异步结果与导出对话框失效。
 
-Windows CI 的忽略测试必须先确认 `GITHUB_ACTIONS=true`，再创建并仅捕获专用合成窗口，验证真实 WGC、离线 OCR 与 H.264。beta.5 公网实包通过单窗口滚动长图、主动停录后导出，以及空密码框获焦后丢弃正在录制的文件。三屏混合 DPI、RDP／锁屏／睡眠与真实音频回环仍需运行验收。详见 [Windows 验收记录](../test/windows-xsime-acceptance.md)；系统密码框焦点依据 [Windows UI Automation 属性](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-automation-element-propids)。
+Windows CI 的忽略测试必须先确认 `GITHUB_ACTIONS=true`，再创建并仅捕获专用合成窗口，验证真实 WGC、离线 OCR 与 H.264。beta.5 公网实包通过单窗口滚动长图、主动停录后导出、空密码框获焦后丢弃录制，以及 Windows 11 的系统音频回环；无默认音频设备时报告错误并清理临时文件。三屏混合 DPI 与 RDP／锁屏／睡眠仍需运行验收。[Windows 验收记录](../test/windows-xsime-acceptance.md) [Windows UI Automation 属性](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-automation-element-propids) [WASAPI 回环录制](https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording)
 
 辅助程序由 Windows 全构建一起生成，走相同 MSVC／静态 CRT／签名流程。打包拒绝缺失该文件的 Hub 产物。当前无商业签名证书，构建接入不等同已获得可信签名。
