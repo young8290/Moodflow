@@ -37,6 +37,8 @@ mod secrets;
 mod sensing;
 mod sim;
 mod state;
+#[cfg(windows)]
+mod startup_gate;
 mod sync;
 mod tool_data;
 mod vault;
@@ -210,8 +212,7 @@ pub fn export_bindings(path: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn run() {
-    let launch = LaunchArgs::parse(std::env::args().skip(1));
+fn prepare_data(launch: &LaunchArgs) -> std::io::Result<()> {
     // 删除全部数据（FR-DAT-04，ADR 0037）：上次确认删除后重启到这里，任何东西打开数据库之前先删
     if let Ok(dir) = paths::hub_data_dir() {
         let result = paths::tool_data_dir()
@@ -229,13 +230,29 @@ pub fn run() {
             // 删不掉（文件被占用）时标记留着，下次启动接着删
             Err(e) => {
                 crate::hlog!("删除全部数据未完成，下次启动重试：{e}");
-                return;
+                return Err(e);
             }
         }
     }
     // 演示模式要在任何服务取时钟之前定下来：`--demo` 或真实库里的 `dev.demo`（ADR 0023、0025）
     let demo_key = paths::hub_data_dir().is_ok_and(|d| sim::demo_setting(&d));
     sim::set_demo(launch.demo || demo_key);
+    Ok(())
+}
+
+pub fn run() {
+    let launch = LaunchArgs::parse(std::env::args().skip(1));
+    // The upstream Windows plugin falls through when its mutex already exists
+    // but its WM_COPYDATA receiver has not been created yet. Serialize that
+    // short interval across launches, including the core watchdog.
+    #[cfg(windows)]
+    let startup_gate = match startup_gate::StartupGate::acquire() {
+        Ok(gate) => gate,
+        Err(error) => {
+            eprintln!("Hub startup failed: {error}");
+            std::process::exit(1);
+        }
+    };
     let builder = specta_builder();
     let (window_requests, window_rx) = std::sync::mpsc::sync_channel::<WindowTarget>(32);
 
@@ -275,6 +292,11 @@ pub fn run() {
         )
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
+            #[cfg(windows)]
+            drop(startup_gate);
+            // Only the primary instance may apply pending deletion or read the
+            // persisted demo setting. Secondary launches exit in the plugin.
+            prepare_data(&launch)?;
             // 日志文件（NFR-LOG-02/03）：到这里才是唯一的那个实例（第二个实例在单实例插件里就退出了，
             // 不能去滚动正在写的文件）；前面记在内存里的行会补写进去
             if let Ok(dir) = paths::log_dir() {
