@@ -5,9 +5,11 @@
 //! 相对路径转为绝对路径——否则会按 core 进程的工作目录解析而非当前终端。
 //! 路径经 [`resolve_path`] 解析，支持 `${APP_DIR}` / `${USER_DATA}` /
 //! `${LOCAL_DATA}` 内部目录变量。
-//! `recover` 完全离线：只读锁定原库，在临时副本上复用 transfer 的备份导出。
+//! `inspect` 直接读取归档清单。`recover` 也完全离线：只读锁定原库，在临时副本上复用 transfer 的备份导出。
 
+use moodflow_transfer::bundle::{Manifest, read_manifest};
 use serde_json::{Value, json};
+use std::path::Path;
 
 use crate::cli_util::{resolve_path, rpc_online};
 
@@ -141,29 +143,31 @@ fn cmd_create(file: &str, rest: &[String]) -> anyhow::Result<i32> {
 
 fn cmd_inspect(file: &str) -> anyhow::Result<i32> {
     let path = resolve_path(file)?;
-    let v = rpc_online("backup.inspect", json!({ "path": path }))?;
-    let Some(m) = v.get("manifest") else {
-        anyhow::bail!("backup.inspect 返回了意外形状");
+    let Manifest {
+        kind,
+        created_at,
+        platform,
+        app_version,
+        contents,
+        ..
+    } = read_manifest(Path::new(&path))?;
+    let kind = match kind {
+        moodflow_transfer::bundle::BundleKind::Backup => "backup",
+        moodflow_transfer::bundle::BundleKind::Scheme => "scheme",
     };
     for (field, name) in [
-        ("kind", "类型"),
-        ("created_at", "创建时间"),
-        ("platform", "平台"),
-        ("app_version", "版本"),
+        (kind, "类型"),
+        (&created_at, "创建时间"),
+        (&platform, "平台"),
+        (&app_version, "版本"),
     ] {
-        if let Some(s) = m.get(field).and_then(Value::as_str)
-            && !s.is_empty()
-        {
-            println!("{name}: {s}");
+        if !field.is_empty() {
+            println!("{name}: {field}");
         }
     }
-    if let Some(entries) = m.get("contents").and_then(Value::as_array) {
-        println!("条目 {} 个:", entries.len());
-        for e in entries {
-            let path = e.get("path").and_then(Value::as_str).unwrap_or("?");
-            let ty = e.get("type").and_then(Value::as_str).unwrap_or("");
-            println!("  {path:<40} {ty}");
-        }
+    println!("条目 {} 个:", contents.len());
+    for entry in contents {
+        println!("  {:<40} {}", entry.path, entry.r#type);
     }
     Ok(0)
 }
@@ -258,6 +262,12 @@ mod tests {
         assert_eq!(run(&args), 0, "recovery must work without the RPC service");
         assert_eq!(std::fs::read(&source).unwrap(), original);
         let exported = std::fs::read(&output).unwrap();
+        assert_eq!(
+            run(&["inspect".into(), args[2].clone()]),
+            0,
+            "inspect must work without the RPC service"
+        );
+        assert_eq!(run(&["inspect".into(), args[1].clone()]), 1);
         assert_eq!(run(&args), 1, "existing output must be refused");
         assert_eq!(std::fs::read(&output).unwrap(), exported);
         args.push("--replace".into());
