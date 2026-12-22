@@ -1,5 +1,5 @@
 # Real packaged Hub + core, synthetic data, disposable Windows CI only.
-param([Parameter(Mandatory)][string]$Payload)
+param([Parameter(Mandatory)][string]$Payload,[switch]$Extended)
 $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or
     $env:GITHUB_REPOSITORY -cne 'young8290/Moodflow' -or -not $env:RUNNER_TEMP) {
@@ -65,7 +65,9 @@ try {
     } while ([DateTime]::UtcNow -lt $deadline)
     if ($hub.MainWindowHandle -eq [IntPtr]::Zero) { throw 'The owned Hub did not create its native window.' }
     $wake=Start-Owned 'moodflow_hub.exe' @('--background')
-    & node (Join-Path $PSScriptRoot 'ci-hub-ui.mjs') $port (Join-Path $root 'dist/hub-ui-smoke.json')
+    $testArgs = @($port,(Join-Path $root 'dist/hub-ui-smoke.json'))
+    if ($Extended) { $testArgs += $fixture }
+    & node (Join-Path $PSScriptRoot 'ci-hub-ui.mjs') @testArgs
     if ($LASTEXITCODE -ne 0) { throw 'Packaged Hub UI/native acceptance failed; see bounded synthetic report.' }
     if (-not $wake.WaitForExit(10000) -or $wake.ExitCode -ne 0) { throw 'The background wake did not return to the existing instance.' }
 } finally {

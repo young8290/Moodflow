@@ -1,0 +1,37 @@
+name: Windows Extended Acceptance
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  tools:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: 下载并校验实际发布 ZIP
+        shell: pwsh
+        run: |
+          $name='Moodflow-Portable-0.124.1-beta.2.zip'
+          $file=Join-Path $env:RUNNER_TEMP $name
+          curl.exe -fsSL --retry 2 --max-time 120 -o $file "https://github.com/young8290/Moodflow/releases/download/v0.124.1-beta.2/$name"
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $file).Hash -ine 'fc0e5a6a2f55fac1533a7fdc071e2d5987a26b50ca1b7e00ac336c8f151f7ce5') { throw 'Public beta portable package hash mismatch' }
+          Expand-Archive -LiteralPath $file -DestinationPath $env:RUNNER_TEMP
+          Move-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'Moodflow-0.124.1-beta.2') -Destination build
+          # The smoke runner creates its own isolated portable marker and profile.
+          Remove-Item -LiteralPath build/portable_mode
+      - name: 实际原生工具与加密资料验证
+        shell: pwsh
+        run: ./scripts/moodflow/ci-hub-smoke.ps1 -Payload build -Extended
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Moodflow-Extended-Acceptance
+          path: |
+            dist/hub-ui-smoke.json
+            dist/hub-ui-processes.json
+            dist/hub-ui-*.png
+          if-no-files-found: error

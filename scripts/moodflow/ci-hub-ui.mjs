@@ -3,10 +3,11 @@
 import assert from 'node:assert/strict'
 import { writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
+import { verifyExtendedTools } from './ci-hub-extended.mjs'
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true', 'isolated Windows CI only')
 assert.equal(process.platform, 'win32')
-const [portText, reportPath] = process.argv.slice(2)
+const [portText, reportPath, extendedFixture] = process.argv.slice(2)
 const port = Number(portText)
 assert(Number.isInteger(port) && port > 1024 && port < 65536)
 assert(path.isAbsolute(reportPath))
@@ -187,6 +188,7 @@ try {
   const windows = await discovery.json()
   assert(!windows.some((item) => /\/(widget|cards)\//.test(item.url ?? '')), 'Background wake opened floating windows during onboarding')
   await passed('background-wake-keeps-onboarding')
+  if (extendedFixture) await verifyExtendedTools({ fixture: extendedFixture, evaluate, page, passed })
 } catch (error) {
   report.failure = String(error.message ?? error).slice(0, 1500)
   if (socket?.readyState === WebSocket.OPEN) {
