@@ -15,12 +15,12 @@ jobs:
       - name: 下载并校验实际发布 ZIP
         shell: pwsh
         run: |
-          $name='Moodflow-Portable-0.124.1-beta.3.zip'
+          $name='Moodflow-Portable-0.124.1-beta.4.zip'
           $file=Join-Path $env:RUNNER_TEMP $name
-          curl.exe -fsSL --retry 2 --max-time 120 -o $file "https://github.com/young8290/Moodflow/releases/download/v0.124.1-beta.3/$name"
-          if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $file).Hash -ine '068457fdf62e89dadf309ca977c28ed6ab92f1e5153a7712ab6cb0f917590f8e') { throw 'Public beta portable package hash mismatch' }
+          curl.exe -fsSL --retry 2 --max-time 120 -o $file "https://github.com/young8290/Moodflow/releases/download/v0.124.1-beta.4/$name"
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $file).Hash -ine 'b627a84cd02c1b87517800bb204e9ace16d0ae6a23f214c8641e332c8bfb87ed') { throw 'Public beta portable package hash mismatch' }
           Expand-Archive -LiteralPath $file -DestinationPath $env:RUNNER_TEMP
-          Move-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'Moodflow-0.124.1-beta.3') -Destination build
+          Move-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'Moodflow-0.124.1-beta.4') -Destination build
           # The smoke runner creates its own isolated portable marker and profile.
           Remove-Item -LiteralPath build/portable_mode
       - name: 实际原生工具与加密资料验证

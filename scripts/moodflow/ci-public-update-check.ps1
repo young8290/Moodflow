@@ -5,7 +5,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or $env:GIT
 $root = Join-Path $env:RUNNER_TEMP ('Moodflow update feed ' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
 $base = 'https://github.com/young8290/Moodflow/releases/download'
-$older = '0.124.1-beta.2'
+$older = '0.124.1-beta.3'
 $current = (Get-Content docs/VERSION -Raw).Trim()
 if ($current -eq $older -or $current -notmatch '^\d+\.\d+\.\d+-beta\.\d+$') { throw 'Expected a later public beta.' }
 $reports = [Collections.Generic.List[object]]::new()
