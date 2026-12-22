@@ -8,6 +8,7 @@ import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { qrRows, verifyCaptureMedia } from './ci-hub-capture-media.mjs'
 import { verifyCaptureScroll } from './ci-hub-capture-scroll.mjs'
+import { verifyCaptureAudio } from './ci-hub-capture-audio.mjs'
 import { verifyClipboard } from './ci-hub-clipboard.mjs'
 
 const execFileAsync = promisify(execFile)
@@ -191,6 +192,9 @@ $form.ShowDialog() | Out-Null
       }
       if (process.env.MF_ACCEPTANCE_CAPTURE_SCROLL === '1') {
         await verifyCaptureScroll({ capture, native, target, testDir, evaluate, passed, wait, fixture })
+      }
+      if (process.env.MF_ACCEPTANCE_CAPTURE_AUDIO === '1') {
+        await verifyCaptureAudio({ capture, native, target, testDir, passed })
       }
     } finally {
       child.kill()
