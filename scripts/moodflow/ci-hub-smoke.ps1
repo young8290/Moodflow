@@ -66,6 +66,7 @@ $wake=$null
 $cold=@()
 $davRootCert=$null
 $davServerCert=$null
+$davRootStore='Cert:\LocalMachine\Root'
 $davPublicCert=Join-Path $fixture 'webdav-root.cer'
 $davPfx=Join-Path $fixture 'webdav-local.pfx'
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'dist') | Out-Null
@@ -90,7 +91,9 @@ try {
                     -KeyUsage DigitalSignature,KeyEncipherment -KeyExportPolicy Exportable `
                     -TextExtension @('2.5.29.17={text}IPAddress=127.0.0.1','2.5.29.37={text}1.3.6.1.5.5.7.3.1')
                 Export-Certificate -Cert $davRootCert -FilePath $davPublicCert | Out-Null
-                Import-Certificate -FilePath $davPublicCert -CertStoreLocation 'Cert:\CurrentUser\Root' | Out-Null
+                # The elevated runner uses the machine store to avoid a modal
+                # current-user root confirmation in a headless test job.
+                Import-Certificate -FilePath $davPublicCert -CertStoreLocation $davRootStore | Out-Null
                 $env:MF_ACCEPTANCE_TLS_PFX_PASSWORD=[guid]::NewGuid().ToString('N')
                 $pfxPassword=ConvertTo-SecureString $env:MF_ACCEPTANCE_TLS_PFX_PASSWORD -AsPlainText -Force
                 Export-PfxCertificate -Cert $davServerCert -FilePath $davPfx -Password $pfxPassword `
@@ -137,8 +140,9 @@ try {
 } finally {
     if ($davServerCert) { Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($davServerCert.Thumbprint)" -DeleteKey }
     if ($davRootCert) {
-        if (Test-Path -LiteralPath "Cert:\CurrentUser\Root\$($davRootCert.Thumbprint)") {
-            Remove-Item -LiteralPath "Cert:\CurrentUser\Root\$($davRootCert.Thumbprint)"
+        $davTrusted=Join-Path $davRootStore $davRootCert.Thumbprint
+        if (Test-Path -LiteralPath $davTrusted) {
+            Remove-Item -LiteralPath $davTrusted
         }
         Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($davRootCert.Thumbprint)" -DeleteKey
     }
