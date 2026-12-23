@@ -5,8 +5,7 @@
 // 窗口透明：鼠标不在宠物和气泡上时点穿到桌面。
 // 日程、待办、提醒、休息、自评回应、晚间小结、周信这些卡片在卡片层窗口（../cards，FR-WGT-07）。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
-import { LogicalPosition, getCurrentWindow } from '@tauri-apps/api/window'
-import { Menu } from '@tauri-apps/api/menu'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { commands, events, unwrap, type ComfortVerdict, type SelfWeather, type Verdict } from '@/api'
 import ExplainPanel from '@/components/ExplainPanel.vue'
 import PetSprite from '@/components/PetSprite.vue'
@@ -23,7 +22,7 @@ import SpriteOutfit from '@/components/SpriteOutfit.vue'
 import { clock as focusClock } from './focus'
 import SelfReportPanel from './SelfReportPanel.vue'
 import { statusLine } from './statusLine'
-import { onCards, openDashboard } from '../shared/bus'
+import { onCards, openDashboard, openSettings } from '../shared/bus'
 import { takeGreeting } from '../shared/firstRun'
 import { useExplain } from './useExplain'
 import { useCollection } from './useCollection'
@@ -60,6 +59,10 @@ const demo = ref(false)
 // 刚走完首次引导：晴晴先打个招呼（FR-ONB-05）
 if (takeGreeting()) msgs.notice(t('greeting.first_run'), NOTICE_MS)
 const menuOpen = ref(false)
+const menuTrigger = ref<HTMLButtonElement | null>(null)
+const menuEl = ref<HTMLElement | null>(null)
+const pending = ref(0)
+const menuItems = computed(() => menuEntries(status.snapshot, pending.value, focus.active.value))
 /** 卡片层现在有几张卡片（卡片层窗口告诉我们） */
 const cards = ref(0)
 
@@ -100,8 +103,11 @@ const mood = computed<Mood | null>(() =>
 )
 const pet = usePet(mood)
 /** 气泡区的大小（逻辑像素）：解释、自评、专注、换装面板都放在这里 */
-const BUBBLE_W = 300
-const BUBBLE_H = 156
+const BUBBLE_W = 328
+const panelOpen = computed(
+  () => menuOpen.value || outfit.panelOpen.value || focus.panelOpen.value || selfReport.panelOpen.value,
+)
+const bubbleHeight = computed(() => (panelOpen.value ? 320 : 176))
 const petW = computed(() => Math.round(CELL_W * pet.scale.value))
 const petH = computed(() => Math.round(CELL_H * pet.scale.value))
 /** 换装叠在内置晴晴身上：装扮图层按 96 × 96 的小精灵画（身体圆心 48,50、半径 30），晴晴的身体圆心 96,122、半径 54 */
@@ -154,8 +160,8 @@ const motion = usePetMotion({
   busy: computed(() => bubbleOpen.value || menuOpen.value),
   onClick: () => void openChat(),
 })
-// 换了宠物大小：窗口跟着变，脚底不动
-watch([petW, petH], ([w, h]) => void place.fit(Math.max(BUBBLE_W, w), BUBBLE_H + h))
+// 窗口随面板和桌宠尺寸调整，普通状态仍保留点穿区域。
+const fit = () => place.fit(Math.max(BUBBLE_W, petW.value), bubbleHeight.value + petH.value)
 const explain = useExplain(
   toRef(status, 'snapshot'),
   computed(() => selfReport.active.value !== null),
@@ -245,7 +251,7 @@ async function onMessageAct(m: Message): Promise<void> {
 }
 
 onMounted(async () => {
-  void place.start()
+  const positioned = place.start()
   try {
     await Promise.all([
       status.init(),
@@ -275,12 +281,17 @@ onMounted(async () => {
   events.focusDone.listen(() => pet.react('focus_done')).catch((e) => console.warn('订阅专注结束失败', e))
   pet.start()
   clock = setInterval(() => (nowTick.value = Date.now()), 500)
-  void place.fit(Math.max(BUBBLE_W, petW.value), BUBBLE_H + petH.value)
-  place.passThrough(() =>
-    [petEl.value, bubbleOpen.value ? bubbleEl.value : null]
-      .filter((el): el is HTMLElement => el !== null)
-      .map((el) => el.getBoundingClientRect()),
-  )
+  await positioned
+  await fit()
+  place.passThrough(() => {
+    const petRect = petEl.value?.getBoundingClientRect()
+    const bubbleRect = (menuEl.value ?? (bubbleOpen.value ? bubbleEl.value : null))?.getBoundingClientRect()
+    if (!petRect) return bubbleRect ? [bubbleRect] : []
+    if (!bubbleRect) return [petRect]
+    // 指针沿着气泡下沿走向桌宠时，可以越过两者之间的小间距。
+    const gap = Math.max(0, petRect.top - bubbleRect.bottom)
+    return [bubbleRect, new DOMRect(petRect.x, petRect.y - gap, petRect.width, petRect.height + gap)]
+  })
   motion.scheduleWalk()
   try {
     demo.value = (await unwrap(commands.demoStatus())).enabled
@@ -288,6 +299,8 @@ onMounted(async () => {
     console.warn('读取演示模式失败', e)
   }
 })
+
+watch([petW, petH, bubbleHeight, place.collapsed], () => void fit())
 
 async function run(action: () => Promise<unknown>): Promise<void> {
   try {
@@ -297,10 +310,17 @@ async function run(action: () => Promise<unknown>): Promise<void> {
   }
 }
 
-const openChat = () => run(() => unwrap(commands.openWindow('chat')))
+const openChatWindow = () => unwrap(commands.openWindow('chat'))
+const openChat = () => run(openChatWindow)
 const openSchedule = () => run(() => openDashboard({ page: 'schedule' }))
+const managePets = () =>
+  run(async () => {
+    await openSettings('pets')
+    outfit.panelOpen.value = false
+  })
 
 const ACTIONS: Record<MenuAction, () => Promise<unknown>> = {
+  chat: openChatWindow,
   self_report: async () => openSelfReport(),
   focus: async () => {
     explain.close()
@@ -317,6 +337,8 @@ const ACTIONS: Record<MenuAction, () => Promise<unknown>> = {
   dashboard: () => unwrap(commands.openWindow('dashboard')),
   pending: () => openDashboard({ page: 'schedule' }),
   settings: () => unwrap(commands.openWindow('settings')),
+  ime: () => openSettings('ime'),
+  sensing: () => openSettings('sense'),
   hide: () => getCurrentWindow().hide(),
 }
 
@@ -334,36 +356,32 @@ async function pendingCount(): Promise<number> {
   }
 }
 
-/** 系统原生菜单：能伸出小组件窗口之外，读屏和高对比度也由系统负责。`at` 省略时在鼠标处弹出。 */
-async function openMenu(at?: LogicalPosition): Promise<void> {
+async function openMenu(): Promise<void> {
   if (menuOpen.value) return
+  explain.close()
   menuOpen.value = true
-  try {
-    const items = menuEntries(
-      status.snapshot,
-      await pendingCount(),
-      focus.active.value,
-      outfit.canDress.value,
-    ).map(({ id, text }) => ({
-      id,
-      text,
-      action: () => void run(ACTIONS[id]),
-    }))
-    const menu = await Menu.new({ items })
-    await menu.popup(at)
-  } catch (e) {
-    msgs.error(e)
-  } finally {
-    menuOpen.value = false
-  }
+  void pendingCount().then((count) => (pending.value = count))
+  await nextTick()
+  menuEl.value?.querySelector<HTMLButtonElement>('.menu-actions button')?.focus({ preventScroll: true })
+}
+
+async function closeMenu(): Promise<void> {
+  menuOpen.value = false
+  await nextTick()
+  menuTrigger.value?.focus()
+}
+
+function chooseMenu(id: MenuAction): void {
+  menuOpen.value = false
+  void run(ACTIONS[id])
 }
 
 function onKeydown(e: KeyboardEvent): void {
-  // FR-WGT-06：Shift+F10（以及键盘上的菜单键）在小组件左上角打开右键菜单
+  // FR-WGT-06：Shift+F10 和键盘上的菜单键也能打开菜单。
   if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
     e.preventDefault()
-    void openMenu(new LogicalPosition(16, 16))
-  } else if (e.key === 'Enter') {
+    void openMenu()
+  } else if (e.key === 'Enter' && e.target === e.currentTarget) {
     void openChat()
   } else if (e.key === 'Escape') {
     explain.close()
@@ -377,7 +395,15 @@ function onRootFocusOut(e: FocusEvent): void {
   if (!(to instanceof Node && root?.contains(to))) focusWithin.value = false
 }
 
-onBeforeUnmount(() => clearInterval(clock))
+function onWidgetBlur(): void {
+  menuOpen.value = false
+}
+
+onMounted(() => window.addEventListener('blur', onWidgetBlur))
+onBeforeUnmount(() => {
+  clearInterval(clock)
+  window.removeEventListener('blur', onWidgetBlur)
+})
 </script>
 
 <template>
@@ -403,15 +429,43 @@ onBeforeUnmount(() => clearInterval(clock))
       @focusout="onRootFocusOut"
     >
       <h1 class="visually-hidden">{{ t('window.widget') }}</h1>
+      <div
+        v-if="menuOpen"
+        ref="menuEl"
+        class="context-menu"
+        :style="{ bottom: `${petH + 6}px` }"
+        role="dialog"
+        :aria-label="t('widget.menu.open')"
+        @pointerdown.stop
+        @contextmenu.prevent
+        @keydown.esc.stop="closeMenu"
+      >
+        <header class="menu-head">
+          <strong>{{ t('window.widget') }}</strong>
+          <button type="button" class="close-menu" :aria-label="t('collection.done')" @click="closeMenu" />
+        </header>
+        <div class="menu-actions">
+          <button
+            v-for="item in menuItems"
+            :key="item.id"
+            type="button"
+            :data-action="item.id"
+            @click.stop="chooseMenu(item.id)"
+          >
+            {{ item.text }}
+          </button>
+        </div>
+      </div>
       <section
+        v-show="!menuOpen"
         ref="bubbleEl"
         class="bubble"
         :class="{ open: bubbleOpen }"
-        :style="{ bottom: `${petH + 6}px` }"
+        :style="{ bottom: `${petH + 6}px`, maxHeight: `calc(100% - ${petH + 14}px)` }"
         :aria-label="t('widget.bubble_label')"
       >
         <!-- 状态行：悬停或键盘聚焦时显示解释（FR-WGT-06、FR-STA-09）；右侧依次是离线角标和 ✎“我现在…” -->
-        <div class="status-row">
+        <div v-show="!panelOpen" class="status-row">
           <p
             ref="statusEl"
             class="status"
@@ -428,7 +482,15 @@ onBeforeUnmount(() => clearInterval(clock))
           </p>
           <span v-if="demo" class="badge">{{ t('widget.demo_badge') }}</span>
           <span v-if="research" class="badge">{{ t('widget.research_badge') }}</span>
-          <span v-if="status.snapshot?.offline" class="badge">{{ t('widget.offline_badge') }}</span>
+          <button
+            v-if="status.snapshot?.connected && status.snapshot.offline && !status.snapshot.paused"
+            class="badge local-badge"
+            type="button"
+            :title="t('widget.offline_hint')"
+            @click="run(ACTIONS.sensing)"
+          >
+            {{ t('widget.offline_badge') }}
+          </button>
           <button
             ref="penEl"
             class="pen"
@@ -442,6 +504,15 @@ onBeforeUnmount(() => clearInterval(clock))
               <path d="M3 13l.8-3.2L10.6 3a1.4 1.4 0 0 1 2 2L5.8 11.8z" />
             </svg>
           </button>
+          <button
+            ref="menuTrigger"
+            class="menu-trigger"
+            type="button"
+            :aria-label="t('widget.menu.open')"
+            :title="t('widget.menu.open')"
+            @pointerdown.stop
+            @click.stop="openMenu"
+          />
         </div>
         <SelfReportPanel
           v-if="selfReport.panelOpen.value"
@@ -455,8 +526,10 @@ onBeforeUnmount(() => clearInterval(clock))
           v-if="outfit.panelOpen.value && outfit.view.value"
           class="overlay"
           :view="outfit.view.value"
+          :builtin="pet.sheet.value?.builtin !== false"
           @equip="equip"
           @close="outfit.panelOpen.value = false"
+          @manage="managePets"
         />
         <FocusPanel
           v-if="focus.panelOpen.value"
@@ -491,9 +564,14 @@ onBeforeUnmount(() => clearInterval(clock))
           </template>
         </ExplainPanel>
         <!-- FR-WGT-04：消息优先级、最多 2 行、悬停显示全文与反馈按钮 -->
-        <MessageLine :msg="msgs.shown.value" @act="onMessageAct" @vote="voteComfort" />
+        <MessageLine
+          v-if="!panelOpen || msgs.shown.value?.kind === 'error'"
+          :msg="msgs.shown.value"
+          @act="onMessageAct"
+          @vote="voteComfort"
+        />
         <!-- FR-WGT-05：左边今日输入时长，右边下一个日程或待办数，点了打开看板“日程与待办” -->
-        <footer class="footer">
+        <footer v-show="!panelOpen" class="footer">
           <span v-if="footerLeft" class="footer-left" :class="{ focusing: focus.active.value }">{{
             footerLeft
           }}</span>
@@ -576,6 +654,66 @@ body {
   outline: none;
 }
 
+.context-menu {
+  position: absolute;
+  z-index: 3;
+  right: 5px;
+  left: 5px;
+  padding: var(--mf-sp-3);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-window);
+  background: var(--mf-surface);
+  box-shadow: var(--mf-shadow-card);
+}
+
+.menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 var(--mf-sp-2);
+  padding-left: var(--mf-sp-2);
+}
+
+.close-menu {
+  min-width: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  font-size: 19px;
+}
+
+.close-menu::before {
+  content: '×';
+}
+
+.menu-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mf-sp-1);
+}
+
+.menu-actions button {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 34px;
+  padding: var(--mf-sp-1) var(--mf-sp-2);
+  border-color: transparent;
+  background: var(--mf-surface-2);
+  font-size: var(--mf-fs-xs);
+  text-align: left;
+}
+
+.menu-actions button[data-action='hide'] {
+  grid-column: 1 / -1;
+  background: transparent;
+  color: var(--mf-text-2);
+}
+
+.context-menu button:hover,
+.context-menu button:focus-visible {
+  border-color: var(--mf-focus);
+}
+
 /* 气泡：原来卡片上的内容。平时藏起来（仍在页面里，读屏照样读得到状态行），悬停、新消息、开面板时出现 */
 .bubble {
   position: absolute;
@@ -583,7 +721,6 @@ body {
   right: 0;
   display: flex;
   flex-direction: column;
-  max-height: 156px;
   padding: var(--mf-sp-3) var(--mf-sp-4);
   border: 1px solid var(--mf-border);
   border-radius: var(--mf-radius-window);
@@ -701,6 +838,21 @@ body {
   color: var(--mf-text-2);
 }
 
+.menu-trigger {
+  flex: none;
+  min-width: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--mf-text-2);
+  font-size: 20px;
+  line-height: 20px;
+}
+
+.menu-trigger::before {
+  content: '⋯';
+}
+
 .pen path {
   fill: none;
   stroke: currentColor;
@@ -708,14 +860,10 @@ body {
   stroke-linejoin: round;
 }
 
-/*
- * 解释、自评、专注、换装面板盖住气泡的整个内容区（约 276 × 132 px）：解释最多 3 条说明、两行附注再加 32 px 高的
- * “准 / 不准”，自评是标题、备注和两行选项，只有这么宽才放得下。
- */
+/* 放大系统字体时面板独立滚动，按钮仍然留在窗口内。 */
 .overlay {
-  position: absolute;
-  inset: var(--mf-sp-3) var(--mf-sp-4);
-  z-index: 1;
+  min-height: 0;
+  overflow: auto;
   background: var(--mf-surface);
 }
 
@@ -786,5 +934,11 @@ body {
   color: var(--mf-text-2);
   font-size: var(--mf-fs-xs);
   line-height: var(--mf-lh-xs);
+}
+
+.local-badge {
+  min-width: 0;
+  min-height: 32px;
+  border-color: transparent;
 }
 </style>

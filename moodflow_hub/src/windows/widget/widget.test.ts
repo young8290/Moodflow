@@ -12,7 +12,6 @@ import type {
 } from '@/api'
 import { t } from '@/i18n'
 
-type Item = { id: string; text: string; action: () => void }
 const mocks = vi.hoisted(() => ({
   snapshot: null as unknown as StatusSnapshot,
   openWindow: vi.fn(),
@@ -20,8 +19,6 @@ const mocks = vi.hoisted(() => ({
   hide: vi.fn(),
   show: vi.fn(),
   setAlwaysOnTop: vi.fn(),
-  popup: vi.fn(),
-  menuItems: [] as Item[],
   stateExplain: vi.fn(),
   submitFeedback: vi.fn(),
   emitStatus: null as null | ((s: StatusSnapshot) => void),
@@ -166,24 +163,9 @@ vi.mock('@tauri-apps/api/event', () => ({
   },
 }))
 vi.mock('@tauri-apps/api/window', () => ({
-  LogicalPosition: class {
-    constructor(
-      public x: number,
-      public y: number,
-    ) {}
-  },
   getCurrentWindow: () => ({ hide: mocks.hide, show: mocks.show, setAlwaysOnTop: mocks.setAlwaysOnTop }),
   // 定位需要的接口不给：useWidgetWindow 会失败并只打警告，界面照常显示
 }))
-vi.mock('@tauri-apps/api/menu', () => ({
-  Menu: {
-    new: async ({ items }: { items: Item[] }) => {
-      mocks.menuItems = items
-      return { popup: mocks.popup }
-    },
-  },
-}))
-
 const { default: App } = await import('./App.vue')
 
 // 新加的来源默认都是空的，各用例按需打开
@@ -228,10 +210,8 @@ describe('小组件', () => {
       baseline_progress: 100,
     }
     mocks.show.mockReset().mockResolvedValue(undefined)
-    for (const f of [mocks.openWindow, mocks.pauseSet, mocks.hide, mocks.popup])
-      f.mockReset().mockReturnValue(ok())
+    for (const f of [mocks.openWindow, mocks.pauseSet, mocks.hide]) f.mockReset().mockReturnValue(ok())
     mocks.setAlwaysOnTop.mockReset().mockResolvedValue(undefined)
-    mocks.menuItems = []
     mocks.stateExplain.mockReset().mockReturnValue(ok(null))
   })
 
@@ -240,34 +220,27 @@ describe('小组件', () => {
     expect(mocks.show).toHaveBeenCalledTimes(1)
   })
 
-  it('Shift+F10 在左上角弹出右键菜单（FR-WGT-06）', async () => {
+  it('Shift+F10 打开菜单，Esc 关闭（FR-WGT-06）', async () => {
     const w = await mountWidget()
     await w.find('main').trigger('keydown', { key: 'F10', shiftKey: true })
     await flushPromises()
-    expect(mocks.menuItems.map((i) => i.text)).toEqual([
-      '我现在…',
-      '开始专注…',
-      '暂停感知',
-      '打开看板',
-      '待确认日程与待办',
-      '设置',
-      '隐藏小组件',
-    ])
-    expect(mocks.popup).toHaveBeenCalledWith(expect.objectContaining({ x: 16, y: 16 }))
+    const menu = w.get('.context-menu')
+    expect(menu.get('[data-action=outfit]').text()).toBe('换装')
+    await menu.trigger('keydown', { key: 'Escape' })
+    expect(w.find('.context-menu').exists()).toBe(false)
   })
 
-  it('右键在鼠标处弹出；菜单项调用对应命令', async () => {
+  it('右键菜单直接响应点击并执行对应命令', async () => {
     const w = await mountWidget()
-    await w.find('main').trigger('contextmenu')
-    await flushPromises()
-    expect(mocks.popup).toHaveBeenCalledWith(undefined)
-    const pick = (id: string) => mocks.menuItems.find((i) => i.id === id)!.action()
-    pick('pause')
-    pick('dashboard')
-    pick('hide')
+    for (const id of ['pause', 'dashboard', 'ime', 'hide']) {
+      await w.get('main').trigger('contextmenu')
+      await w.get(`[data-action=${id}]`).trigger('click')
+      expect(w.find('.context-menu').exists()).toBe(false)
+    }
     await flushPromises()
     expect(mocks.pauseSet).toHaveBeenCalledWith(true)
     expect(mocks.openWindow).toHaveBeenCalledWith('dashboard')
+    expect(mocks.busEmit).toHaveBeenCalledWith('mf:settings-nav', 'ime')
     expect(mocks.hide).toHaveBeenCalled()
   })
 
@@ -279,7 +252,7 @@ describe('小组件', () => {
     const w = await mountWidget()
     await w.find('main').trigger('contextmenu')
     await flushPromises()
-    mocks.menuItems.find((i) => i.id === 'focus')!.action()
+    await w.get('[data-action=focus]').trigger('click')
     await flushPromises()
     const panel = w.find('.focus-panel')
     expect(panel.findAll('.preset').map((b) => b.text())).toEqual(['25 分钟', '45 分钟', '60 分钟'])
@@ -297,15 +270,15 @@ describe('小组件', () => {
 
     await w.find('main').trigger('contextmenu')
     await flushPromises()
-    const stop = mocks.menuItems.find((i) => i.id === 'focus_stop')!
-    expect(stop.text).toBe('结束专注')
-    stop.action()
+    const stop = w.get('[data-action=focus_stop]')
+    expect(stop.text()).toBe('结束专注')
+    await stop.trigger('click')
     await flushPromises()
     expect(mocks.focusStop).toHaveBeenCalled()
     expect(w.find('.footer-left').text()).not.toContain('专注')
   })
 
-  it('换装：解锁后菜单出现“换装”，面板里只能选已解锁的，穿上后叠在小精灵上（FR-WGT-08）', async () => {
+  it('换装面板展示进度，穿上已解锁装扮后叠在小精灵上（FR-WGT-08）', async () => {
     const view = (equipped: string | null) => ({
       enabled: true,
       points: 27,
@@ -322,7 +295,7 @@ describe('小组件', () => {
     expect(w.find('.outfit').exists()).toBe(false)
     await w.find('main').trigger('contextmenu')
     await flushPromises()
-    mocks.menuItems.find((i) => i.id === 'outfit')!.action()
+    await w.get('[data-action=outfit]').trigger('click')
     await flushPromises()
     const panel = w.find('.outfit-panel')
     expect(panel.find('.points').text()).toBe('晴天值 27 · 再攒 13 点解锁「围巾」')
@@ -385,9 +358,10 @@ describe('小组件', () => {
     const w = await mountWidget()
     await w.find('main').trigger('contextmenu')
     await flushPromises()
-    mocks.menuItems[2]!.action()
+    const resume = w.get('[data-action=resume]')
+    expect(resume.text()).toBe('恢复感知')
+    await resume.trigger('click')
     await flushPromises()
-    expect(mocks.menuItems[2]!.text).toBe('恢复感知')
     expect(mocks.pauseSet).toHaveBeenCalledWith(false)
   })
 
@@ -634,7 +608,7 @@ describe('“我现在…”自评（FR-STA-10、FR-WGT-06）', () => {
     const w = await mountWidget()
     await w.find('main').trigger('contextmenu')
     await flushPromises()
-    mocks.menuItems[0]!.action()
+    await w.get('[data-action=self_report]').trigger('click')
     await flushPromises()
     await w.find('button.option[data-weather=sunny]').trigger('click')
     await flushPromises()
@@ -842,8 +816,6 @@ describe('底栏、角标与其他（FR-WGT-05、FR-DMO-03/04）', () => {
     mocks.show.mockReset().mockResolvedValue(undefined)
     mocks.openWindow.mockReset().mockReturnValue(ok())
     mocks.stateExplain.mockReset().mockReturnValue(ok(null))
-    mocks.menuItems = []
-    mocks.popup.mockReset().mockReturnValue(ok())
   })
 
   it('底栏：今日输入时长与待办数，点了打开看板“日程与待办”', async () => {
@@ -869,9 +841,9 @@ describe('底栏、角标与其他（FR-WGT-05、FR-DMO-03/04）', () => {
     const w = await mountWidget()
     await w.find('main').trigger('contextmenu')
     await flushPromises()
-    const item = mocks.menuItems.find((i) => i.id === 'pending')!
-    expect(item.text).toBe('待确认日程与待办（2）')
-    item.action()
+    const item = w.get('[data-action=pending]')
+    expect(item.text()).toBe('待确认日程与待办（2）')
+    await item.trigger('click')
     await flushPromises()
     expect(mocks.busEmit).toHaveBeenCalledWith('mf:dashboard-nav', { page: 'schedule' })
   })

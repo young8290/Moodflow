@@ -11,19 +11,12 @@ export function useCollection() {
 
   /** 正在穿的装扮；关闭晴天收集时不显示 */
   const equipped = computed(() => (view.value?.enabled ? view.value.equipped : null))
-  /** 右键菜单里出现“换装”：开着且至少解锁了一件 */
-  const canDress = computed(() => !!view.value?.enabled && view.value.items.some((i) => i.unlocked))
-
   async function refresh(): Promise<void> {
-    try {
-      view.value = await unwrap(commands.collectionGet())
-    } catch (e) {
-      console.warn('读取晴天收集失败', e)
-    }
+    view.value = await unwrap(commands.collectionGet())
   }
 
   async function init(): Promise<void> {
-    const again = () => void refresh()
+    const again = () => void refresh().catch((e) => console.warn('读取晴天收集失败', e))
     window.addEventListener('focus', again)
     unlisten.push(() => window.removeEventListener('focus', again))
     unlisten.push(await events.collectionChanged.listen((e) => (view.value = e.payload.view)))
@@ -38,5 +31,5 @@ export function useCollection() {
     for (const u of unlisten) u()
   })
 
-  return { view, panelOpen, equipped, canDress, init, refresh, equip }
+  return { view, panelOpen, equipped, init, refresh, equip }
 }

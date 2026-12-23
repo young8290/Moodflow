@@ -11,6 +11,28 @@ export const CARDS_EVENT = 'mf:cards'
 export const REVIEW_HINT_EVENT = 'mf:review-hint'
 export const DASHBOARD_NAV_EVENT = 'mf:dashboard-nav'
 export const CHAT_OPEN_EVENT = 'mf:chat-open'
+const SETTINGS_NAV_EVENT = 'mf:settings-nav'
+const SETTINGS_NAV_KEY = 'mf.settings.nav'
+export type SettingsPage = 'ime' | 'sense' | 'pets'
+
+export async function openSettings(page: SettingsPage): Promise<void> {
+  localStorage.setItem(SETTINGS_NAV_KEY, page)
+  await unwrap(commands.openWindow('settings'))
+  await emit(SETTINGS_NAV_EVENT, page)
+}
+
+export function takeSettingsPage(): SettingsPage | null {
+  const page = localStorage.getItem(SETTINGS_NAV_KEY)
+  localStorage.removeItem(SETTINGS_NAV_KEY)
+  return page === 'ime' || page === 'sense' || page === 'pets' ? page : null
+}
+
+export function onSettingsNav(cb: (page: SettingsPage) => void): Promise<UnlistenFn> {
+  return listen<SettingsPage>(SETTINGS_NAV_EVENT, ({ payload }) => {
+    takeSettingsPage()
+    cb(payload)
+  })
+}
 
 /** 看板的页 */
 export type DashboardPage =

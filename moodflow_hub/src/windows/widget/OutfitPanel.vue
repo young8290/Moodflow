@@ -6,8 +6,8 @@ import type { CollectionView } from '@/api'
 import SpriteOutfit from '@/components/SpriteOutfit.vue'
 import { t, type CopyKey } from '@/i18n'
 
-const props = defineProps<{ view: CollectionView }>()
-const emit = defineEmits<{ equip: [item: string | null]; close: [] }>()
+const props = defineProps<{ view: CollectionView; builtin: boolean }>()
+const emit = defineEmits<{ equip: [item: string | null]; close: []; manage: [] }>()
 const root = ref<HTMLElement | null>(null)
 
 const name = (id: string) => t(`collection.item_${id}` as CopyKey)
@@ -18,7 +18,7 @@ const progress = computed(() => {
   return `${t('collection.points', { points: props.view.points })} · ${next}`
 })
 
-onMounted(() => root.value?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus())
+onMounted(() => root.value?.focus({ preventScroll: true }))
 </script>
 
 <template>
@@ -26,31 +26,36 @@ onMounted(() => root.value?.querySelector<HTMLButtonElement>('button:not([disabl
     ref="root"
     class="outfit-panel"
     role="dialog"
+    tabindex="-1"
     :aria-label="t('collection.title')"
     @pointerdown.stop
     @keydown.esc.stop="emit('close')"
   >
     <p class="title">{{ t('collection.title') }}</p>
-    <p class="points">{{ progress }}</p>
-    <ul class="items">
+    <p v-if="view.enabled" class="points">{{ progress }}</p>
+    <p v-else class="hint">{{ t('collection.disabled') }}</p>
+    <ul v-if="view.enabled" class="items">
       <li v-for="i in view.items" :key="i.id">
         <button
           class="item"
-          :disabled="!i.unlocked"
+          :disabled="!i.unlocked || !builtin"
           :aria-pressed="i.equipped"
           :aria-label="i.unlocked ? name(i.id) : t('collection.locked', { item: name(i.id) })"
           :title="i.unlocked ? name(i.id) : t('collection.locked', { item: name(i.id) })"
           @click.stop="emit('equip', i.equipped ? null : i.id)"
         >
           <SpriteOutfit :item="i.id" :size="28" />
+          <span>{{ name(i.id) }}</span>
         </button>
       </li>
     </ul>
-    <p class="hint">{{ t('collection.how') }}</p>
+    <p v-if="view.enabled" class="hint">{{ t('collection.how') }}</p>
+    <p v-if="!builtin" class="hint">{{ t('collection.builtin_only') }}</p>
     <div class="actions">
-      <button class="compact" :disabled="!view.equipped" @click.stop="emit('equip', null)">
+      <button v-if="view.equipped && builtin" class="compact" @click.stop="emit('equip', null)">
         {{ t('collection.none') }}
       </button>
+      <button class="compact" @click.stop="emit('manage')">{{ t('collection.manage') }}</button>
       <button class="compact" @click.stop="emit('close')">{{ t('collection.done') }}</button>
     </div>
   </div>
@@ -61,10 +66,8 @@ onMounted(() => root.value?.querySelector<HTMLButtonElement>('button:not([disabl
   display: flex;
   flex-direction: column;
   gap: var(--mf-sp-2);
-  padding: var(--mf-sp-3);
-  background: var(--mf-surface);
-  border: 1px solid var(--mf-border);
-  border-radius: var(--mf-radius-card);
+  padding: var(--mf-sp-1);
+  outline: none;
 }
 
 .title,
@@ -96,12 +99,13 @@ onMounted(() => root.value?.querySelector<HTMLButtonElement>('button:not([disabl
   display: grid;
   place-items: center;
   width: 100%;
-  min-height: 36px;
-  padding: 2px;
+  min-height: 46px;
+  padding: 3px 1px;
+  font-size: var(--mf-fs-xs);
 }
 
 .item[disabled] {
-  opacity: 0.35;
+  opacity: 0.62;
 }
 
 .item[aria-pressed='true'] {

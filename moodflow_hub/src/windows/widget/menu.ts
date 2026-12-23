@@ -1,11 +1,12 @@
 // 小组件右键菜单（07 FR-WGT-06）。菜单项按规格顺序排列：
 // 我现在… · 开始/结束专注 · 换装 · 暂停/恢复感知 · 打开看板 · 待确认日程与待办 · 设置 · 隐藏小组件。
-// 专注中显示“结束专注”，否则“开始专注…”（FR-RST-10）；“换装”在开着晴天收集且解锁了装扮后出现（FR-WGT-08）。
+// 专注中显示“结束专注”，否则“开始专注…”（FR-RST-10）。换装入口也用来查看解锁进度和打开桌宠设置。
 // “待确认日程与待办”带上数量（FR-ENT-01 同一写法：为 0 时不显示数字），点了打开看板“日程与待办”页。
 import type { StatusSnapshot } from '@/api'
 import { t } from '@/i18n'
 
 export type MenuAction =
+  | 'chat'
   | 'self_report'
   | 'focus'
   | 'focus_stop'
@@ -15,6 +16,8 @@ export type MenuAction =
   | 'dashboard'
   | 'pending'
   | 'settings'
+  | 'ime'
+  | 'sensing'
   | 'hide'
 
 export interface MenuEntry {
@@ -22,22 +25,19 @@ export interface MenuEntry {
   text: string
 }
 
-export function menuEntries(
-  s: StatusSnapshot | null,
-  pending = 0,
-  focusing = false,
-  canDress = false,
-): MenuEntry[] {
+export function menuEntries(s: StatusSnapshot | null, pending = 0, focusing = false): MenuEntry[] {
   const pause: MenuAction = s?.paused ? 'resume' : 'pause'
   const focus: MenuAction = focusing ? 'focus_stop' : 'focus'
-  const dress: MenuAction[] = canDress ? ['outfit'] : []
   const ids: MenuAction[] = [
+    'chat',
     'self_report',
     focus,
-    ...dress,
+    'outfit',
     pause,
+    'sensing',
     'dashboard',
     'pending',
+    'ime',
     'settings',
     'hide',
   ]

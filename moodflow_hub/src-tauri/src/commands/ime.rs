@@ -32,6 +32,19 @@ pub struct ImeConfig {
     pub values: Value,
 }
 
+#[derive(Deserialize, Serialize, Type)]
+pub struct ImeScheme {
+    pub id: String,
+    pub name: String,
+    pub hidden: bool,
+    pub overlay: bool,
+}
+
+#[derive(Deserialize, Serialize, Type)]
+pub struct ActiveImeScheme {
+    pub id: String,
+}
+
 fn rpc() -> ImeRpc {
     // 开发版 Hub 连开发版核心（管道名带 `_dev`），与 MFP 管道的规则一致
     crate::ime_client::rpc()
@@ -51,6 +64,50 @@ async fn blocking<T: Send + 'static>(
 #[specta::specta]
 pub async fn ime_schema() -> Result<Vec<ImeField>, UiError> {
     blocking(|r| r.schema()).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn ime_schemes() -> Result<Vec<ImeScheme>, UiError> {
+    blocking(|r| {
+        let response = r.call("schema.list", serde_json::json!({}))?;
+        let schemes: Vec<ImeScheme> =
+            serde_json::from_value(response).map_err(|e| ImeRpcError::Protocol(e.to_string()))?;
+        Ok(schemes
+            .into_iter()
+            .filter(|s| !s.hidden && !s.overlay)
+            .collect())
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn ime_active_scheme() -> Result<ActiveImeScheme, UiError> {
+    blocking(|r| {
+        let response = r.call("schema.active", serde_json::json!({}))?;
+        serde_json::from_value(response).map_err(|e| ImeRpcError::Protocol(e.to_string()))
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn ime_switch_scheme(id: String) -> Result<(), UiError> {
+    let switched = blocking(move |r| {
+        let response = r.call("schema.setActive", serde_json::json!({ "id": id.as_str() }))?;
+        if response.get("ok").and_then(Value::as_bool) == Some(true) {
+            return Ok(true);
+        }
+        let active = r.call("schema.active", serde_json::json!({}))?;
+        Ok(active.get("id").and_then(Value::as_str) == Some(id.as_str()))
+    })
+    .await?;
+    if switched {
+        Ok(())
+    } else {
+        Err(UiError::new("ime.scheme_switch", "ime.scheme_failed"))
+    }
 }
 
 /// 整份合并后的输入法配置。

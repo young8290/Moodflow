@@ -115,6 +115,12 @@ async function restore(): Promise<void> {
     <SectionHead :title="t('settings.sense_nav')" :restorable="imeReady === true" @restore="restore" />
     <p v-if="consentError" class="s-error" role="alert">{{ consentError }}</p>
 
+    <fieldset class="s-group" data-group="local-sensing">
+      <legend>{{ t('settings.sense.local') }}</legend>
+      <p class="s-hint">{{ t('settings.sense.local_hint') }}</p>
+      <p class="s-hint">{{ t('settings.sense.local_unavailable') }}</p>
+    </fieldset>
+
     <fieldset class="s-group" data-group="cloud">
       <legend>{{ t('settings.sense.cloud') }}</legend>
       <label class="s-choice">

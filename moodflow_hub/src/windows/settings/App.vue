@@ -2,7 +2,7 @@
 // 设置中心（07 FR-SET-01～10，16 D-08）：左侧分类、右侧内容，分类顺序按 FR-SET-01：
 // 输入法（FR-SET-02，ADR 0016）、插件（FR-SET-12）、常规、感知、关怀、提醒、日程与待办、温柔改写、AI 服务、隐私与关于。
 // 每个分类修改即保存、底部短暂提示“已保存”，标题旁有“恢复默认”。地址栏的 #about 直接打开“隐私与关于”。
-import { ref, type Component } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, type Component } from 'vue'
 import { t, type CopyKey } from '@/i18n'
 import AboutSection from './AboutSection.vue'
 import AgendaSection from './AgendaSection.vue'
@@ -14,6 +14,7 @@ import PluginsSection from './PluginsSection.vue'
 import RestSection from './RestSection.vue'
 import RewriteSection from './RewriteSection.vue'
 import SenseSection from './SenseSection.vue'
+import { onSettingsNav, takeSettingsPage, type SettingsPage } from '../shared/bus'
 import './settings.css'
 
 type SectionId =
@@ -32,8 +33,38 @@ const SECTIONS: { id: SectionId; title: CopyKey; component: Component }[] = [
   { id: 'privacy_about', title: 'settings.privacy_about', component: AboutSection },
 ]
 
-// 托盘“设置”打开的就是 Hub（Moodflow 不带 Moodflow 的设置程序），所以默认先看“输入法”
+// 从托盘或桌宠打开设置时，默认先看“输入法”。
 const current = ref<SectionId>(location.hash === '#about' ? 'privacy_about' : 'ime')
+const page = ref<HTMLElement | null>(null)
+let unlisten: (() => void) | undefined
+let disposed = false
+
+async function select(target: SectionId | SettingsPage): Promise<void> {
+  current.value = target === 'pets' ? 'general' : target
+  await nextTick()
+  if (target === 'pets') page.value?.querySelector('[data-group="pet"]')?.scrollIntoView?.()
+  else if (page.value) page.value.scrollTop = 0
+}
+
+onMounted(async () => {
+  try {
+    const initial = takeSettingsPage()
+    if (initial) void select(initial)
+    const off = await onSettingsNav(select)
+    if (disposed) off()
+    else {
+      unlisten = off
+      const pending = takeSettingsPage()
+      if (pending) void select(pending)
+    }
+  } catch (e) {
+    console.warn('订阅设置导航失败', e)
+  }
+})
+onUnmounted(() => {
+  disposed = true
+  unlisten?.()
+})
 </script>
 
 <template>
@@ -45,12 +76,12 @@ const current = ref<SectionId>(location.hash === '#about' ? 'privacy_about' : 'i
         class="nav-item"
         :class="{ active: current === s.id }"
         :aria-current="current === s.id ? 'page' : undefined"
-        @click="current = s.id"
+        @click="select(s.id)"
       >
         {{ t(s.title) }}
       </button>
     </nav>
-    <main class="page">
+    <main ref="page" class="page">
       <component :is="SECTIONS.find((s) => s.id === current)!.component" />
     </main>
   </div>

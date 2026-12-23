@@ -28,7 +28,7 @@ cards = "Moodflow 提醒"                # 卡片层（07 第 2 节）没有标�
 
 [widget]
 paused = "休息中，不看你打字啦"
-offline_badge = "离线"
+offline_badge = "本地感知"
 cold_start = "正在熟悉你的打字习惯（{pct}%）"
 waiting_ime = "等待输入法连接…"
 self_reported = "你说的：{weather}"
@@ -37,6 +37,7 @@ self_report_note = "补一句也行（选填，只存在这台电脑上）"   # 
 care_reduced = "我会少打扰你一些"
 prob_hint = "{hedge}（可能性 {pct}%）"     # 悬停状态行时才显示概率（DS-COPY-02）
 sprite_label = "Moodflow：{weather}"           # 读屏播报（DS-A11Y-02）
+offline_hint = "离线时只用本机的打字节奏判断，不读取或上传你输入的内容。"
 expand = "展开小组件"                      # 贴边隐藏后小标签的读屏名称
 bubble_label = "Moodflow 的气泡"                # 桌宠头顶的气泡（ADR 0044）：状态、一句话和底栏
 research_badge = "研究模式"                # FR-DMO-04：研究模式开着时状态行旁的标识
@@ -44,6 +45,10 @@ demo_badge = "演示模式"                    # FR-DMO-03：演示模式时状�
 letter_hint = "✉️ 晴晴给你写了一封信"       # 周信卡片点了“等会儿再看”，留在一句话区，点了打开信箱（FR-WGT-04）
 
 [widget.menu]                # 右键菜单（07 FR-WGT-06），顺序按规格；其余菜单项随对应功能补上
+open = "打开菜单"
+chat = "和晴晴聊聊"
+ime = "切换输入方案"
+sensing = "感知设置"
 pause = "暂停感知"
 resume = "恢复感知"
 dashboard = "打开看板"
@@ -79,6 +84,9 @@ points = "晴天值 {points}"
 next = "再攒 {need} 点解锁「{item}」"
 all_unlocked = "八件装扮都解锁啦"
 how = "完成休息提醒、喝水、早点停下打字、做完待办，都会攒下晴天值；每 20 点解锁一件。"
+builtin_only = "装扮只叠在内置晴晴身上。"
+disabled = "晴天收集已关闭。可以在设置的「常规」里开启。"
+manage = "桌宠设置"
 none = "不穿"
 locked = "{item}（还没解锁）"
 done = "好了"
@@ -376,6 +384,12 @@ memory_full = "晴晴最多记住 50 件事，先删掉几件再让我记吧。"
 memory_invalid = "要记住的事写在 100 字以内就好。"
 
 [ime]                        # 设置中心“输入法”分类（07 FR-SET-02、ADR 0016）；常用项清单在 moodflow_hub/src/windows/settings/imeForm.ts
+windows_switch = "启用与切换输入法"
+windows_switch_hint = "在要打字的窗口按 Win + 空格，选择「Moodflow 输入法」。选中后可在下方切换五笔、拼音等方案。"
+windows_register_hint = "列表没有 Moodflow 时，安装版请运行安装程序；便携版请打开 wind_portable.exe，点击「启动服务」完成注册。"
+scheme = "当前输入方案"
+scheme_empty = "暂无可用方案"
+scheme_failed = "无法切换到该方案。请检查词库后重试。"
 common = "常用"
 advanced = "高级"
 advanced_hint = "以下是输入法的全部其他配置项，没有中文名称的直接显示配置键名；改动会立即保存。"
@@ -635,6 +649,9 @@ pet_dialog_title = "选择宠物文件夹里的 pet.json、宠物 zip 包或精�
 hotkey_invalid = "只能用 Ctrl、Alt 或 Win 加一个字母、数字或 F1～F24。"
 
 [settings.sense]             # 07 FR-SET-04“感知”
+local = "本地感知"
+local_hint = "未配置 AI、未允许云端判断或网络不可用时，晴晴根据输入速度、停顿和删改次数在本机判断，结果以天气呈现。冷启动期间会逐步建立个人基线。"
+local_unavailable = "输入法未连接、暂停感知或进入密码框时，晴晴不会继续判断。"
 cloud = "云端判断"
 cloud_hint = "开着时把打字节奏的数值（不含任何文字）发给第三方 AI 服务判断状态；关掉就只用本机的规则，判断会粗一些。"
 enhanced = "增强模式"

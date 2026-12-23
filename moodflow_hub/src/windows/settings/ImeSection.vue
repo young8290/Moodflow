@@ -9,6 +9,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { CommandError, commands, events, unwrap, type ImeConfigChange, type ImeField } from '@/api'
 import { errorText, t } from '@/i18n'
 import ImeFieldControl from './ImeFieldControl.vue'
+import ImeSchemes from './ImeSchemes.vue'
 import SectionHead from './SectionHead.vue'
 import InputTools from './InputTools.vue'
 import { HOTKEY_KEYS, normalizeHotkey } from './hotkey'
@@ -179,6 +180,12 @@ onUnmounted(() => {
 <template>
   <section>
     <SectionHead :title="t('settings.ime')" :restorable="phase === 'ready'" @restore="restoreDefaults" />
+    <fieldset class="s-group input-entry">
+      <legend>{{ t('ime.windows_switch') }}</legend>
+      <p class="s-hint">{{ t('ime.windows_switch_hint') }}</p>
+      <p class="s-hint">{{ t('ime.windows_register_hint') }}</p>
+      <ImeSchemes v-if="phase === 'ready'" />
+    </fieldset>
     <p v-if="restoreError" class="error" role="alert">{{ restoreError }}</p>
 
     <p v-if="phase === 'unavailable'" class="notice" role="status">
@@ -232,6 +239,10 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.input-entry {
+  background: var(--mf-surface-2);
+}
+
 h2 {
   margin-top: var(--mf-sp-5);
 }

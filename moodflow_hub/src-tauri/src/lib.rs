@@ -41,6 +41,8 @@ mod startup_gate;
 mod state;
 mod sync;
 mod tool_data;
+#[cfg(windows)]
+mod tray;
 mod vault;
 mod vault_platform;
 mod windows;
@@ -160,6 +162,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::schedule::todo_complete,
             commands::schedule::todo_delete,
             commands::ime::ime_schema,
+            commands::ime::ime_schemes,
+            commands::ime::ime_active_scheme,
+            commands::ime::ime_switch_scheme,
             commands::ime::ime_config_get,
             commands::ime::ime_config_defaults,
             commands::ime::ime_config_set,
@@ -349,6 +354,10 @@ pub fn run() {
             fullscreen::start(app.handle());
             // 输入法配置变更：设置中心跟着刷新（ADR 0017）
             ime_events::start(app.handle());
+            #[cfg(windows)]
+            if let Err(error) = tray::install(app.handle()) {
+                crate::hlog!("无法创建通知区域图标：{error}");
+            }
             // Finish setup before WebView2 can call back into native commands.
             // Window creation pumps COM messages on Windows; creating the first
             // WebView inline can re-enter a partially initialized application.

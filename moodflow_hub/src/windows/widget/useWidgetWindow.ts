@@ -15,6 +15,7 @@ import {
   type Monitor,
 } from '@tauri-apps/api/window'
 import {
+  clampInto,
   parseSaved,
   remember,
   restore,
@@ -246,13 +247,21 @@ export function useWidgetWindow(opts: WidgetWindowOptions) {
     const nw = Math.round(w * scale)
     const nh = Math.round(h * scale)
     if (nw === r.w && nh === r.h) return
+    const position = { x: r.x + (r.w - nw) / 2, y: r.y + r.h - nh }
+    const next = m ? clampInto(position, { w: nw, h: nh }, toScreen(m).work) : position
     busy = true
     try {
       await win().setSize(new LogicalSize(w, h))
-      await moveTo(r.x + (r.w - nw) / 2, r.y + r.h - nh)
+      await moveTo(next.x, next.y)
     } finally {
       busy = false
     }
+  }
+  let fitting = Promise.resolve()
+
+  function queueFit(w: number, h: number): Promise<void> {
+    fitting = fitting.then(() => fit(w, h)).catch(warn)
+    return fitting
   }
 
   // 点穿：定时看鼠标在不在宠物或气泡上，不在就让窗口不接鼠标
@@ -298,7 +307,7 @@ export function useWidgetWindow(opts: WidgetWindowOptions) {
     area: () => area().catch((e) => (warn(e), null)),
     moveTo: (x: number, y: number) => moveTo(x, y).catch(warn),
     drive: (on: boolean) => drive(on).catch(warn),
-    fit: (w: number, h: number) => fit(w, h).catch(warn),
+    fit: queueFit,
     passThrough,
     start: () => start().catch(warn),
     expand: () => expand().catch(warn),

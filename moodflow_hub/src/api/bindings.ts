@@ -298,6 +298,9 @@ export const commands = {
 	todoDelete: (id: number) => typedError<null, UiError>(__TAURI_INVOKE("todo_delete", { id })),
 	/**  全部已登记的输入法配置键与类型，设置页据此生成表单。 */
 	imeSchema: () => typedError<ImeField[], UiError>(__TAURI_INVOKE("ime_schema")),
+	imeSchemes: () => typedError<ImeScheme[], UiError>(__TAURI_INVOKE("ime_schemes")),
+	imeActiveScheme: () => typedError<ActiveImeScheme, UiError>(__TAURI_INVOKE("ime_active_scheme")),
+	imeSwitchScheme: (id: string) => typedError<null, UiError>(__TAURI_INVOKE("ime_switch_scheme", { id })),
 	/**  整份合并后的输入法配置。 */
 	imeConfigGet: () => typedError<ImeConfig, UiError>(__TAURI_INVOKE("ime_config_get")),
 	/**
@@ -367,6 +370,10 @@ export const events = {
 };
 
 /* Types */
+export type ActiveImeScheme = {
+	id: string,
+};
+
 /**  设置页保存的内容。某一侧为 `null` 表示清除这一侧；`api_key` 为 `null` 或空字符串表示沿用已保存的密钥。 */
 export type AiConfigInput = {
 	jev: JevInput | null,
@@ -837,6 +844,13 @@ export type ImeFieldKind = "bool" | "int" | "float" | "string" | "enum" |
 export type ImeItemInput = {
 	key: string,
 	value: unknown,
+};
+
+export type ImeScheme = {
+	id: string,
+	name: string,
+	hidden: boolean,
+	overlay: boolean,
 };
 
 /**  `ime_config_set` 的返回：失败项不让整批失败（`config.setItems` 的语义）。 */
