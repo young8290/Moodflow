@@ -71,17 +71,22 @@ chinese_mode = true
         & (Join-Path $PSScriptRoot 'ci-windows-notepad.ps1') -Fixture $root -Checks $checks -Edge:$Edge
     }
     Invoke-Launcher '--settings'
-    $settings=Wait-Owned 'wind_setting.exe'
+    $hubLog=Join-Path $bin 'localdata/logs/moodflow_hub.0.log'
     $deadline=[DateTime]::UtcNow.AddSeconds(25)
-    do { $settings.Refresh(); if($settings.MainWindowHandle -ne [IntPtr]::Zero){break}; Start-Sleep -Milliseconds 250 } while([DateTime]::UtcNow -lt $deadline -and -not $settings.HasExited)
-    if ($settings.HasExited -or $settings.MainWindowHandle -eq [IntPtr]::Zero -or $settings.MainWindowTitle -notmatch 'Moodflow') { throw 'Portable settings did not open.' }
-    $checks.Add('portable-settings-opens')
+    do {
+        $dashboardReady=(Test-Path -LiteralPath $hubLog) -and
+            (Select-String -LiteralPath $hubLog -SimpleMatch '窗口已就绪：dashboard' -Quiet)
+        if ($dashboardReady) { break }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $deadline -and -not $hub.HasExited)
+    if (-not $dashboardReady -or $hub.HasExited) { throw 'Portable settings did not open the dashboard.' }
+    $checks.Add('portable-settings-opens-dashboard')
     $data=Join-Path $bin 'userdata'
     if (-not (Test-Path -LiteralPath $data) -or -not (Test-Path -LiteralPath (Join-Path $bin 'localdata'))) { throw 'Portable data was not created beside the executables.' }
     $sentinel=Join-Path $data 'ci-user-marker.txt'
     [IO.File]::WriteAllText($sentinel,'preserve portable data')
     Invoke-Launcher '--stop'
-    foreach ($process in @($core,$hub,$settings)) { if (-not $process.WaitForExit(10000)) { throw 'Portable stop left an owned process running.' }; $process.Dispose() }
+    foreach ($process in @($core,$hub)) { if (-not $process.WaitForExit(10000)) { throw 'Portable stop left an owned process running.' }; $process.Dispose() }
     Assert-Registered $false
     if ([IO.File]::ReadAllText($sentinel) -cne 'preserve portable data') { throw 'Portable stop modified user data.' }
     $checks.Add('portable-stop-unregisters-and-preserves-user-data')
