@@ -61,7 +61,7 @@
 | `Moodflow-Setup-0.124.1-beta.2.exe` | 49,613,162 | `d1e06218909ffc734697c88b6797ea4d895b4110aad3ddccb3c74829507438e6` |
 | `Moodflow-Portable-0.124.1-beta.2.zip` | 58,020,620 | `fc0e5a6a2f55fac1533a7fdc071e2d5987a26b50ca1b7e00ac336c8f151f7ce5` |
 
-两个资产的 GitHub 上传摘要及公网重新下载结果均匹配；原始报告和中转包位于 `dist/public-0.124.1-beta.2-50958590037/`。实际便携启动器 ZIP 升级 [50964633926](https://github.com/young8290/Moodflow/actions/runs/50964633926) 使用两个公网 ZIP 完成 UI 文件选择与确认，全部组件替换，升级后核心启动，userdata/localdata 保留。公开插件目录 [moodflow-plugins](https://github.com/young8290/moodflow-plugins) 已建立，初始审核流程 [50959359615](https://github.com/young8290/moodflow-plugins/actions/runs/50959359615) 通过，正式市场签名密钥及首批插件待配置。
+两个资产的 GitHub 上传摘要及公网重新下载结果均匹配；原始报告和中转包位于 `dist/public-0.124.1-beta.2-50958590037/`。实际便携启动器 ZIP 升级 [50964633926](https://github.com/young8290/Moodflow/actions/runs/50964633926) 使用两个公网 ZIP 完成 UI 文件选择与确认，全部组件替换，升级后核心启动，userdata/localdata 保留。插件目录 `moodflow-plugins` 的初始审核流程通过，运行编号为 `50959359615`。该仓库现供内部筹备，正式市场签名密钥及首批插件待配置。
 
 公网 beta.2 ZIP 的扩展验收 [51007383808](https://github.com/young8290/Moodflow/actions/runs/51007383808) 十五项通过，新增 Markdown 导入导出与冲突、BibTeX 导入导出、密码库加密备份、加密文件夹同步（同意拒收、第二次运行不重复传输）、PowerShell 实际输出、切页存活和结束。早期终端夹具在精简环境下输入后未观察到输出；修订后通过。另发现终端空闲错误提示缺陷，在 `21f9ed1b` 修复，已通过前端测试、静态检查、生产构建。修复纳入 beta.3 候选。
 
