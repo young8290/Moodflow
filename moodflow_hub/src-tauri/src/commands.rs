@@ -628,30 +628,26 @@ pub async fn open_window(app: AppHandle, target: WindowTarget) -> Result<(), UiE
 pub fn open_ime_settings() -> Result<(), UiError> {
     #[cfg(windows)]
     {
+        let missing = || UiError::new("ime.settings_unavailable", "error.ime_settings_unavailable");
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|path| path.parent().map(std::path::Path::to_owned))
-            .ok_or_else(|| {
-                UiError::new("ime.settings_unavailable", "error.ime_settings_unavailable")
-            })?;
-        let names = if cfg!(debug_assertions) {
-            ["wind_setting_dev.exe", "wind_setting.exe"]
+            .ok_or_else(missing)?;
+        let name = if cfg!(debug_assertions) {
+            "wind_setting_dev.exe"
         } else {
-            ["wind_setting.exe", "wind_setting_dev.exe"]
+            "wind_setting.exe"
         };
-        let path = names
-            .iter()
-            .map(|name| exe_dir.join(name))
-            .find(|path| path.is_file())
-            .ok_or_else(|| {
-                UiError::new("ime.settings_unavailable", "error.ime_settings_unavailable")
-            })?;
+        let path = exe_dir.join(name);
+        if !path.is_file() {
+            return Err(missing());
+        }
         std::process::Command::new(path)
             .arg("--page=input")
             .current_dir(exe_dir)
             .spawn()
             .map_err(|error| UiError::internal("ime.settings_spawn", error))?;
-        return Ok(());
+        Ok(())
     }
 
     #[cfg(not(windows))]
