@@ -52,7 +52,7 @@ onUnmounted(() => window.removeEventListener('focus', load))
 </script>
 
 <template>
-  <div class="s-row">
+  <div class="scheme">
     <label for="ime-active-scheme">{{ t('ime.scheme') }}</label>
     <select
       id="ime-active-scheme"
@@ -67,3 +67,33 @@ onUnmounted(() => window.removeEventListener('focus', load))
   </div>
   <p v-if="error" class="s-error" role="alert">{{ error }}</p>
 </template>
+
+<style scoped>
+.scheme {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-sp-2);
+  padding: var(--mf-sp-3) var(--mf-sp-4);
+  border: 1px solid color-mix(in srgb, var(--mf-primary) 35%, var(--mf-border));
+  border-radius: var(--mf-radius-card);
+  background: color-mix(in srgb, var(--mf-primary) 7%, var(--mf-surface));
+}
+
+.scheme label {
+  font-weight: 600;
+}
+
+.scheme select {
+  min-height: 36px;
+  min-width: min(100%, 176px);
+  max-width: 100%;
+  padding-inline: var(--mf-sp-2);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-sm);
+  background: var(--mf-surface);
+  color: var(--mf-text-1);
+  font: inherit;
+}
+</style>

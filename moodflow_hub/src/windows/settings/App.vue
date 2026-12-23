@@ -69,7 +69,7 @@ onUnmounted(() => {
 
 <template>
   <div class="layout">
-    <nav class="nav">
+    <nav class="nav" :aria-label="t('window.settings')">
       <button
         v-for="s in SECTIONS"
         :key="s.id"
@@ -91,34 +91,55 @@ onUnmounted(() => {
 .layout {
   display: flex;
   height: 100%;
+  background: var(--mf-surface);
 }
 
 .nav {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: var(--mf-sp-1);
-  width: 200px;
-  padding: var(--mf-sp-4) var(--mf-sp-3);
-  border-right: 1px solid var(--mf-border);
-  background: var(--mf-surface-2);
+  gap: 2px;
+  width: clamp(150px, 23%, 184px);
+  padding: var(--mf-sp-6) var(--mf-sp-3) var(--mf-sp-4);
+  overflow: auto;
+  background: color-mix(in srgb, var(--mf-surface-2) 60%, var(--mf-surface));
 }
 
 .nav-item {
-  justify-content: flex-start;
-  padding: var(--mf-sp-2) var(--mf-sp-3);
+  min-height: 38px;
+  padding: var(--mf-sp-1) var(--mf-sp-3);
   border-color: transparent;
   background: transparent;
+  color: var(--mf-text-2);
   text-align: left;
 }
 
+.nav-item:hover {
+  background: var(--mf-surface-2);
+  color: var(--mf-text-1);
+}
+
 .nav-item.active {
-  background: var(--mf-surface);
+  background: color-mix(in srgb, var(--mf-primary) 18%, var(--mf-surface));
+  color: var(--mf-text-1);
+  font-weight: 600;
 }
 
 .page {
   flex: 1;
-  padding: var(--mf-sp-5);
+  min-width: 0;
+  padding: var(--mf-sp-6) clamp(24px, 4.5vw, 48px);
   overflow: auto;
+}
+
+.page > :deep(section) {
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+@media (forced-colors: active) {
+  .nav-item.active {
+    border-color: Highlight;
+  }
 }
 </style>

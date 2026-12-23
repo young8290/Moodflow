@@ -2,7 +2,19 @@
 // 小精灵装扮图层（07 FR-WGT-08、05 FR-REV-04）：八件装扮各一个自制的矢量图形，叠在小精灵上面。
 // 六种天气的小精灵身体是同一个圆（圆心 48,50、半径 30，见 tools/gen_sprite_lottie.py），所以锚点通用：
 // 头顶 y≈20、眼睛 y≈47、下巴 y≈80。颜色只用设计令牌；描边用正文色，高对比度下跟随系统。纯装饰，读屏不念。
-defineProps<{ item: string; size?: number }>()
+defineProps<{ item: string; size?: number; preview?: boolean }>()
+
+// 装扮叠在晴晴身上时保留全尺寸坐标，换装格只展示装扮本身。
+const previewViewBoxes: Record<string, string> = {
+  straw_hat: '12 -1 72 38',
+  scarf: '14 58 68 40',
+  headphones: '6 10 84 60',
+  flower: '48 2 40 40',
+  glasses: '22 28 52 38',
+  beanie: '16 -2 64 45',
+  bow: '48 2 38 36',
+  star_clip: '10 3 36 36',
+}
 </script>
 
 <template>
@@ -10,7 +22,7 @@ defineProps<{ item: string; size?: number }>()
     class="outfit"
     :width="size ?? 96"
     :height="size ?? 96"
-    viewBox="0 0 96 96"
+    :viewBox="(preview && previewViewBoxes[item]) || '0 0 96 96'"
     aria-hidden="true"
     focusable="false"
     :data-item="item"

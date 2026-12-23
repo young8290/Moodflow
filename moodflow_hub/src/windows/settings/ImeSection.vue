@@ -180,12 +180,17 @@ onUnmounted(() => {
 <template>
   <section>
     <SectionHead :title="t('settings.ime')" :restorable="phase === 'ready'" @restore="restoreDefaults" />
-    <fieldset class="s-group input-entry">
-      <legend>{{ t('ime.windows_switch') }}</legend>
-      <p class="s-hint">{{ t('ime.windows_switch_hint') }}</p>
-      <p class="s-hint">{{ t('ime.windows_register_hint') }}</p>
+    <div class="input-entry">
       <ImeSchemes v-if="phase === 'ready'" />
-    </fieldset>
+      <div class="windows-switch">
+        <h2>{{ t('ime.windows_switch') }}</h2>
+        <p class="s-hint">{{ t('ime.windows_switch_hint', { shortcut: 'Win + 空格' }) }}</p>
+        <details class="registration-help">
+          <summary>{{ t('ime.windows_register') }}</summary>
+          <p class="s-hint">{{ t('ime.windows_register_hint') }}</p>
+        </details>
+      </div>
+    </div>
     <p v-if="restoreError" class="error" role="alert">{{ restoreError }}</p>
 
     <p v-if="phase === 'unavailable'" class="notice" role="status">
@@ -240,7 +245,37 @@ onUnmounted(() => {
 
 <style scoped>
 .input-entry {
-  background: var(--mf-surface-2);
+  display: grid;
+  gap: var(--mf-sp-3);
+  margin-bottom: var(--mf-sp-5);
+}
+
+.windows-switch {
+  padding: var(--mf-sp-3) var(--mf-sp-4);
+  border-radius: var(--mf-radius-card);
+  background: color-mix(in srgb, var(--mf-surface-2) 72%, var(--mf-surface));
+}
+
+.windows-switch h2 {
+  margin: 0 0 var(--mf-sp-1);
+  font-size: var(--mf-fs-md);
+  font-weight: 600;
+}
+
+.registration-help {
+  margin-top: var(--mf-sp-1);
+  font-size: var(--mf-fs-sm);
+}
+
+.registration-help summary {
+  width: fit-content;
+  padding-block: 6px;
+  color: var(--mf-link);
+  cursor: pointer;
+}
+
+.registration-help[open] p {
+  margin-top: var(--mf-sp-1);
 }
 
 h2 {

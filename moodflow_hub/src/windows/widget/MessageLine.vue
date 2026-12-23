@@ -83,7 +83,7 @@ const VERDICTS: ComfortVerdict[] = ['useful', 'unfit', 'mute']
       {{ text }}
     </button>
     <p v-else class="message" :title="msg?.text" aria-live="polite">{{ text }}</p>
-    <div class="meta">
+    <div v-if="canVote || thanks || msg?.ai" class="meta">
       <div
         v-if="canVote"
         class="vote"

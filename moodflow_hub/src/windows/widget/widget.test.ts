@@ -315,6 +315,12 @@ describe('小组件', () => {
     await flushPromises()
     expect(mocks.collectionEquip).toHaveBeenCalledWith('straw_hat')
     expect(w.find('.pet-wrap .outfit').attributes('data-item')).toBe('straw_hat')
+    expect(items[0]!.attributes('aria-pressed')).toBe('true')
+    expect(items[0]!.text()).toContain(t('collection.equipped'))
+    await panel.get('.actions button').trigger('click')
+    await flushPromises()
+    expect(mocks.collectionEquip).toHaveBeenLastCalledWith(null)
+    expect(items[0]!.attributes('aria-pressed')).toBe('false')
     expect(w.text()).not.toMatch(/断签|连续/)
     mocks.collection = null
   })

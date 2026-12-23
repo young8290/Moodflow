@@ -63,6 +63,9 @@ const menuTrigger = ref<HTMLButtonElement | null>(null)
 const menuEl = ref<HTMLElement | null>(null)
 const pending = ref(0)
 const menuItems = computed(() => menuEntries(status.snapshot, pending.value, focus.active.value))
+const localSensing = computed(
+  () => status.snapshot?.connected && status.snapshot.offline && !status.snapshot.paused,
+)
 /** 卡片层现在有几张卡片（卡片层窗口告诉我们） */
 const cards = ref(0)
 
@@ -356,13 +359,14 @@ async function pendingCount(): Promise<number> {
   }
 }
 
-async function openMenu(): Promise<void> {
+async function openMenu(keyboard = false): Promise<void> {
   if (menuOpen.value) return
   explain.close()
   menuOpen.value = true
   void pendingCount().then((count) => (pending.value = count))
   await nextTick()
-  menuEl.value?.querySelector<HTMLButtonElement>('.menu-actions button')?.focus({ preventScroll: true })
+  const target = keyboard ? menuEl.value?.querySelector('button[data-action]') : menuEl.value
+  if (target instanceof HTMLElement) target.focus({ preventScroll: true })
 }
 
 async function closeMenu(): Promise<void> {
@@ -380,7 +384,7 @@ function onKeydown(e: KeyboardEvent): void {
   // FR-WGT-06：Shift+F10 和键盘上的菜单键也能打开菜单。
   if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
     e.preventDefault()
-    void openMenu()
+    void openMenu(true)
   } else if (e.key === 'Enter' && e.target === e.currentTarget) {
     void openChat()
   } else if (e.key === 'Escape') {
@@ -435,15 +439,12 @@ onBeforeUnmount(() => {
         class="context-menu"
         :style="{ bottom: `${petH + 6}px` }"
         role="dialog"
+        tabindex="-1"
         :aria-label="t('widget.menu.open')"
         @pointerdown.stop
         @contextmenu.prevent
         @keydown.esc.stop="closeMenu"
       >
-        <header class="menu-head">
-          <strong>{{ t('window.widget') }}</strong>
-          <button type="button" class="close-menu" :aria-label="t('collection.done')" @click="closeMenu" />
-        </header>
         <div class="menu-actions">
           <button
             v-for="item in menuItems"
@@ -455,16 +456,27 @@ onBeforeUnmount(() => {
             {{ item.text }}
           </button>
         </div>
+        <div class="menu-footer">
+          <button type="button" data-action="hide" @click.stop="chooseMenu('hide')">
+            {{ t('widget.menu.hide') }}
+          </button>
+          <button
+            type="button"
+            class="close-menu"
+            :aria-label="t('common.close')"
+            @click="closeMenu"
+          ></button>
+        </div>
       </div>
       <section
         v-show="!menuOpen"
         ref="bubbleEl"
         class="bubble"
-        :class="{ open: bubbleOpen }"
+        :class="{ open: bubbleOpen, 'has-panel': panelOpen || explain.lines.value }"
         :style="{ bottom: `${petH + 6}px`, maxHeight: `calc(100% - ${petH + 14}px)` }"
         :aria-label="t('widget.bubble_label')"
       >
-        <!-- 状态行：悬停或键盘聚焦时显示解释（FR-WGT-06、FR-STA-09）；右侧依次是离线角标和 ✎“我现在…” -->
+        <!-- 状态行：悬停或键盘聚焦时显示解释（FR-WGT-06、FR-STA-09）。 -->
         <div v-show="!panelOpen" class="status-row">
           <p
             ref="statusEl"
@@ -482,15 +494,6 @@ onBeforeUnmount(() => {
           </p>
           <span v-if="demo" class="badge">{{ t('widget.demo_badge') }}</span>
           <span v-if="research" class="badge">{{ t('widget.research_badge') }}</span>
-          <button
-            v-if="status.snapshot?.connected && status.snapshot.offline && !status.snapshot.paused"
-            class="badge local-badge"
-            type="button"
-            :title="t('widget.offline_hint')"
-            @click="run(ACTIONS.sensing)"
-          >
-            {{ t('widget.offline_badge') }}
-          </button>
           <button
             ref="penEl"
             class="pen"
@@ -510,8 +513,10 @@ onBeforeUnmount(() => {
             type="button"
             :aria-label="t('widget.menu.open')"
             :title="t('widget.menu.open')"
+            :aria-expanded="menuOpen"
+            aria-haspopup="dialog"
             @pointerdown.stop
-            @click.stop="openMenu"
+            @click.stop="openMenu($event.detail === 0)"
           />
         </div>
         <SelfReportPanel
@@ -571,7 +576,7 @@ onBeforeUnmount(() => {
           @vote="voteComfort"
         />
         <!-- FR-WGT-05：左边今日输入时长，右边下一个日程或待办数，点了打开看板“日程与待办” -->
-        <footer v-show="!panelOpen" class="footer">
+        <footer v-if="footerLeft || footer.right.value || localSensing" v-show="!panelOpen" class="footer">
           <span v-if="footerLeft" class="footer-left" :class="{ focusing: focus.active.value }">{{
             footerLeft
           }}</span>
@@ -585,6 +590,15 @@ onBeforeUnmount(() => {
             @click.stop="openSchedule"
           >
             {{ footer.right.value }}
+          </button>
+          <button
+            v-if="localSensing"
+            class="local-badge"
+            type="button"
+            :title="t('widget.offline_hint')"
+            @click="run(ACTIONS.sensing)"
+          >
+            {{ t('widget.offline_badge') }}
           </button>
         </footer>
       </section>
@@ -654,78 +668,78 @@ body {
   outline: none;
 }
 
-.context-menu {
+.context-menu,
+.bubble {
   position: absolute;
-  z-index: 3;
-  right: 5px;
-  left: 5px;
-  padding: var(--mf-sp-3);
-  border: 1px solid var(--mf-border);
+  inset-inline: 0;
+  width: calc(100% - 24px);
+  max-width: 304px;
+  margin-inline: auto;
+  border: 1px solid color-mix(in srgb, var(--mf-border) 76%, var(--mf-surface));
   border-radius: var(--mf-radius-window);
   background: var(--mf-surface);
   box-shadow: var(--mf-shadow-card);
 }
 
-.menu-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 var(--mf-sp-2);
-  padding-left: var(--mf-sp-2);
-}
-
-.close-menu {
-  min-width: 32px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-  font-size: 19px;
-}
-
-.close-menu::before {
-  content: '×';
+.context-menu {
+  z-index: 3;
+  padding: var(--mf-sp-2);
+  outline: none;
 }
 
 .menu-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--mf-sp-1);
+  gap: 2px var(--mf-sp-1);
 }
 
-.menu-actions button {
-  justify-content: flex-start;
-  width: 100%;
-  min-height: 34px;
+.menu-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--mf-sp-1);
+  padding-top: var(--mf-sp-1);
+  border-top: 1px solid var(--mf-border);
+}
+
+.context-menu button {
+  min-width: 0;
   padding: var(--mf-sp-1) var(--mf-sp-2);
   border-color: transparent;
-  background: var(--mf-surface-2);
-  font-size: var(--mf-fs-xs);
+  background: transparent;
+  font-size: var(--mf-fs-sm);
   text-align: left;
 }
 
-.menu-actions button[data-action='hide'] {
-  grid-column: 1 / -1;
-  background: transparent;
+.menu-footer button {
   color: var(--mf-text-2);
 }
 
+.menu-footer .close-menu {
+  min-width: 32px;
+  padding: 0;
+  color: var(--mf-text-2);
+  font-size: var(--mf-fs-lg);
+  text-align: center;
+}
+
+.menu-footer .close-menu::before {
+  content: '×';
+}
+
 .context-menu button:hover,
-.context-menu button:focus-visible {
-  border-color: var(--mf-focus);
+.pen:hover,
+.menu-trigger:hover,
+.footer button:hover {
+  background: var(--mf-surface-2);
 }
 
 /* 气泡：原来卡片上的内容。平时藏起来（仍在页面里，读屏照样读得到状态行），悬停、新消息、开面板时出现 */
 .bubble {
-  position: absolute;
-  left: 0;
-  right: 0;
   display: flex;
   flex-direction: column;
+  gap: var(--mf-sp-2);
+  max-width: 280px;
   padding: var(--mf-sp-3) var(--mf-sp-4);
-  border: 1px solid var(--mf-border);
-  border-radius: var(--mf-radius-window);
-  background: var(--mf-surface);
-  box-shadow: var(--mf-shadow-card);
   opacity: 0;
   visibility: hidden;
   transform: translateY(6px);
@@ -733,6 +747,10 @@ body {
     opacity 160ms ease,
     transform 160ms ease,
     visibility 0s linear 160ms;
+}
+
+.bubble.has-panel {
+  max-width: 304px;
 }
 
 .bubble.open {
@@ -747,10 +765,10 @@ body {
 /* 气泡底下的小尖角，指向宠物 */
 .bubble::after {
   position: absolute;
-  bottom: -7px;
-  left: calc(50% - 7px);
-  width: 12px;
-  height: 12px;
+  bottom: -5px;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
   border-right: 1px solid var(--mf-border);
   border-bottom: 1px solid var(--mf-border);
   background: var(--mf-surface);
@@ -758,9 +776,10 @@ body {
   content: '';
 }
 
-.widget:focus-visible .bubble {
+.widget:focus-visible .pet-wrap {
   outline: 2px solid var(--mf-focus);
-  outline-offset: 2px;
+  outline-offset: -10px;
+  border-radius: var(--mf-radius-window);
 }
 
 .pet-wrap {
@@ -811,45 +830,37 @@ body {
 
 .status-row {
   display: flex;
-  gap: var(--mf-sp-1);
+  gap: 2px;
   align-items: center;
-  margin: 0 0 var(--mf-sp-2);
 }
 
 .status {
+  display: -webkit-box;
   flex: 1;
   min-width: 0;
-  margin: 0;
+  margin: 0 var(--mf-sp-1) 0 0;
   color: var(--mf-text-2);
-  font-size: var(--mf-fs-sm);
-  line-height: var(--mf-lh-sm);
-  white-space: nowrap;
+  font-size: var(--mf-fs-xs);
+  line-height: var(--mf-lh-xs);
   overflow: hidden;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-/* ✎ 仍守 32 × 32 的点击目标（DS-A11Y-03），用负边距不撑高 20 px 的状态行 */
-.pen {
-  flex: none;
-  margin: calc(-1 * var(--mf-sp-2)) calc(-1 * var(--mf-sp-2)) calc(-1 * var(--mf-sp-2)) 0;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-  color: var(--mf-text-2);
-}
-
+.pen,
 .menu-trigger {
+  display: grid;
+  place-items: center;
   flex: none;
   min-width: 32px;
   padding: 0;
   border-color: transparent;
   background: transparent;
   color: var(--mf-text-2);
-  font-size: 20px;
-  line-height: 20px;
 }
 
 .menu-trigger::before {
+  font-size: var(--mf-fs-xl);
   content: '⋯';
 }
 
@@ -890,7 +901,6 @@ body {
   display: flex;
   gap: var(--mf-sp-2);
   align-items: center;
-  justify-content: space-between;
   min-height: var(--mf-lh-xs);
   color: var(--mf-text-2);
   font-size: var(--mf-fs-xs);
@@ -916,7 +926,7 @@ body {
 .footer-right {
   flex-shrink: 1000;
   min-width: 0;
-  margin: calc(-1 * var(--mf-sp-2)) calc(-1 * var(--mf-sp-1)) calc(-1 * var(--mf-sp-2)) 0;
+  margin-block: calc(-1 * var(--mf-sp-1));
   padding: 0 var(--mf-sp-1);
   overflow: hidden;
   border-color: transparent;
@@ -937,8 +947,25 @@ body {
 }
 
 .local-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-sp-1);
+  margin-inline-start: auto;
+  flex-shrink: 0;
   min-width: 0;
-  min-height: 32px;
+  margin-block: calc(-1 * var(--mf-sp-1));
+  padding: 0 var(--mf-sp-1);
   border-color: transparent;
+  background: transparent;
+  color: var(--mf-text-2);
+  font-size: var(--mf-fs-xs);
+}
+
+.local-badge::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mf-link);
+  content: '';
 }
 </style>

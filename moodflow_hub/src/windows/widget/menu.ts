@@ -1,5 +1,5 @@
 // 小组件右键菜单（07 FR-WGT-06）。菜单项按规格顺序排列：
-// 我现在… · 开始/结束专注 · 换装 · 暂停/恢复感知 · 打开看板 · 待确认日程与待办 · 设置 · 隐藏小组件。
+// “隐藏小组件”在菜单底部单独渲染。
 // 专注中显示“结束专注”，否则“开始专注…”（FR-RST-10）。换装入口也用来查看解锁进度和打开桌宠设置。
 // “待确认日程与待办”带上数量（FR-ENT-01 同一写法：为 0 时不显示数字），点了打开看板“日程与待办”页。
 import type { StatusSnapshot } from '@/api'
@@ -39,7 +39,6 @@ export function menuEntries(s: StatusSnapshot | null, pending = 0, focusing = fa
     'pending',
     'ime',
     'settings',
-    'hide',
   ]
   // “我现在…”与状态行的 ✎ 共用一条文案
   const text = (id: MenuAction) => {
