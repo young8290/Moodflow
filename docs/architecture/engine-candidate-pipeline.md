@@ -847,6 +847,10 @@ step 2c（尾部残码参与整句解码）此前在混输下**整体关闭**（
      → 显示首选须 source==CodeTable 才 AutoCommit（§7.5）
 ```
 
+候选导航由 `Coordinator::apply_session_action` 统一分派。`keys.highlight_keys` 的出厂键组
+包含 `left_right`，有候选时 ←/→ 按候选顺序移动高亮，跨过页边界时接到相邻页。
+候选矩阵展开后 ←/→ 在当前行内移动。移除该键组后，普通组合区的左右键用于编辑编码。
+
 ### 8.1 智能过滤：按 (source, code) 分组
 
 `moodflow-candidate/src/filter.rs`。`FilterMode`：`Gb18030`（不过滤）/ `General`（仅常用）/

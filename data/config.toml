@@ -1241,7 +1241,8 @@ session_actions = {}
 # 有候选选词，无候选切中英文（候选不足以命中该位次则吞键，不切换）。
 select_key_groups = ["semicolon_quote"]
 page_keys = ["pageupdown", "minus_equal"]
-highlight_keys = ["arrows", "tab"]
+# 高亮移动键组：arrows(↑/↓) / left_right(←/→) / tab(Shift+Tab/Tab)。
+highlight_keys = ["arrows", "left_right", "tab"]
 # 以词定字：用成对标点键从当前高亮候选词中逐字上屏（第1键取第1字、第2键取第2字）。
 # 可选键组 comma_period(,/.) / minus_equal(-/=) / brackets([/])；空数组=禁用。
 # 词长不足时按 [keys.overflow].select_char_key 策略处理。

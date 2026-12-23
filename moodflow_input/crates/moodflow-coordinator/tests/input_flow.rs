@@ -7993,6 +7993,14 @@ fn tap(coord: &Coordinator, vk: u32) -> KeyAction {
     press_vk(coord, vk, false)
 }
 
+fn cursor_edit_config(schema: &str) -> Config {
+    let mut cfg = config_with(schema);
+    cfg.keys
+        .highlight_keys
+        .retain(|group| group != "left_right");
+    cfg
+}
+
 fn type_str(coord: &Coordinator, s: &str) -> KeyAction {
     let mut last = KeyAction::PassThrough;
     for c in s.chars() {
@@ -8029,7 +8037,7 @@ fn test_pinyin_cursor_maps_through_separator() {
     if !has_schemas() {
         return;
     }
-    let coord = Coordinator::new_headless(config_with("pinyin"), Some(&data_dir()));
+    let coord = Coordinator::new_headless(cursor_edit_config("pinyin"), Some(&data_dir()));
     let last = type_str(&coord, "nihao");
     assert_eq!(action_text(&last).as_deref(), Some("ni'hao"));
     assert_eq!(action_caret(&last), Some(6), "初始光标在末尾");
@@ -8053,7 +8061,7 @@ fn test_cursor_move_keeps_text_and_candidates() {
     if !has_schemas() {
         return;
     }
-    let coord = Coordinator::new_headless(config_with("pinyin"), Some(&data_dir()));
+    let coord = Coordinator::new_headless(cursor_edit_config("pinyin"), Some(&data_dir()));
     let before = action_text(&type_str(&coord, "nihao")).unwrap();
     let moved = tap(&coord, VK_LEFT);
     assert_eq!(
@@ -8075,7 +8083,7 @@ fn test_insert_at_cursor_position() {
     if !has_schemas() {
         return;
     }
-    let coord = Coordinator::new_headless(config_with("wubi86"), Some(&data_dir()));
+    let coord = Coordinator::new_headless(cursor_edit_config("wubi86"), Some(&data_dir()));
     assert_eq!(action_text(&type_str(&coord, "aa")).as_deref(), Some("aa"));
     assert_eq!(action_caret(&tap(&coord, VK_LEFT)), Some(1)); // a|a
     let act = press_letter(&coord, 'b'); // a|a + b → ab|a
@@ -8109,7 +8117,7 @@ fn test_cursor_boundary_semantics() {
     if !has_schemas() {
         return;
     }
-    let coord = Coordinator::new_headless(config_with("wubi86"), Some(&data_dir()));
+    let coord = Coordinator::new_headless(cursor_edit_config("wubi86"), Some(&data_dir()));
     // 无组合：方向键/Delete 透传给宿主，宿主照常移动文档光标
     assert!(matches!(tap(&coord, VK_LEFT), KeyAction::PassThrough));
     assert!(matches!(tap(&coord, VK_RIGHT), KeyAction::PassThrough));
@@ -8140,7 +8148,7 @@ fn test_committed_prefix_is_readonly_and_delete_pops_segment() {
     if !has_schemas() {
         return;
     }
-    let coord = Coordinator::new_headless(config_with("pinyin"), Some(&data_dir()));
+    let coord = Coordinator::new_headless(cursor_edit_config("pinyin"), Some(&data_dir()));
     type_str(&coord, "nihao");
     // 分步确认「你」（只消费 "ni"），剩余编码 "hao" 留在组合区
     let act = select_by_text(&coord, "你");
@@ -8384,7 +8392,7 @@ fn test_temp_english_cursor_edit() {
     if !has_schemas() {
         return;
     }
-    let coord = Coordinator::new_headless(config_with("wubi86"), Some(&data_dir()));
+    let coord = Coordinator::new_headless(cursor_edit_config("wubi86"), Some(&data_dir()));
     press_shift_letter(&coord, 'h'); // 进入临英，缓冲 "H"
     let act = type_str(&coord, "ello");
     assert_eq!(action_text(&act).as_deref(), Some("Hello"));
@@ -8409,7 +8417,7 @@ fn test_url_mode_cursor_edit() {
     if !has_schemas() {
         return;
     }
-    let mut cfg = config_with("wubi86");
+    let mut cfg = cursor_edit_config("wubi86");
     cfg.input.url.enabled = true;
     cfg.input.url.prefixes = vec!["www.".into()];
     let coord = Coordinator::new_headless(cfg, Some(&data_dir()));
@@ -8440,7 +8448,7 @@ fn test_temp_pinyin_cursor_maps_through_separator() {
     if !has_schemas() {
         return;
     }
-    let mut cfg = config_with("wubi86");
+    let mut cfg = cursor_edit_config("wubi86");
     cfg.input.temp_pinyin.enabled = true;
     cfg.input.temp_pinyin.trigger_keys = vec!["backtick".into()];
     let coord = Coordinator::new_headless(cfg, Some(&data_dir()));

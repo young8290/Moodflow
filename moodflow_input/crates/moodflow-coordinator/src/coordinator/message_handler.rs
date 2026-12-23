@@ -376,6 +376,22 @@ impl MessageHandler for Coordinator {
                 self.push_switch_commit(&commit);
                 Some(self.build_status())
             }
+            "toggle_toolbar" => {
+                self.toggle_toolbar();
+                Some(self.build_status())
+            }
+            "open_settings" => {
+                self.open_settings(None);
+                None
+            }
+            "open_dictionary" => {
+                self.open_dictionary();
+                None
+            }
+            "show_about" => {
+                self.open_settings(Some("about"));
+                None
+            }
             // 两个方向共用一条路：互斥保证住在 `toggle_conversion_direction` 里，
             // 各写一份必然漂移（其中一份忘了关掉对面就是两个方向同时开）。
             "toggle_s2t" | "toggle_t2s" => {

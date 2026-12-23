@@ -206,13 +206,16 @@ impl Coordinator {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use moodflow_bridge::handler::MessageHandler;
     use moodflow_candidate::Candidate;
+    use moodflow_ipc::protocol::EVENT_KEY_DOWN;
 
     fn coord(matrix: bool) -> std::sync::Arc<Coordinator> {
         let mut cfg = moodflow_config::Config::default();
         cfg.ui.candidate.matrix = matrix;
         cfg.ui.candidate.per_page = 3;
         cfg.ui.candidate.layout = "horizontal".into();
+        cfg.input.default.chinese_mode = true;
         Coordinator::new_headless_with_ui(cfg, None).0
     }
 
@@ -238,6 +241,45 @@ mod tests {
             c.matrix_nav(&mut s, keymap::NavAction::HighlightDown)
                 .is_none()
         );
+    }
+
+    #[test]
+    fn horizontal_arrows_move_highlight_in_the_candidate_strip() {
+        for matrix in [false, true] {
+            let c = coord(matrix);
+            let tap = |key_code| {
+                c.handle_key_event(&KeyEventData {
+                    key_code,
+                    scan_code: 0,
+                    modifiers: 0,
+                    event_type: EVENT_KEY_DOWN,
+                    toggles: 0,
+                    event_seq: 0,
+                    prev_char: 0,
+                })
+            };
+            for key in [keymap::VK_LEFT, keymap::VK_RIGHT] {
+                assert!(matches!(tap(key), KeyAction::PassThrough));
+            }
+
+            fill(&mut c.state.lock().unwrap(), 9);
+            for (key, page, index) in [
+                (keymap::VK_RIGHT, 0, 1),
+                (keymap::VK_RIGHT, 0, 2),
+                (keymap::VK_RIGHT, 1, 0),
+                (keymap::VK_LEFT, 0, 2),
+            ] {
+                assert!(matches!(tap(key), KeyAction::Consumed));
+                assert!(c.matrix_view().is_none());
+                let s = c.state.lock().unwrap();
+                assert_eq!((s.current_page, s.selected_index), (page, index));
+                assert_eq!(s.input_buffer, "x");
+            }
+            assert!(matches!(
+                tap(keymap::VK_SPACE),
+                KeyAction::InsertText { text, .. } if text == "c2"
+            ));
+        }
     }
 
     #[test]

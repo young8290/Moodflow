@@ -1333,15 +1333,7 @@ impl WindowMouse for ToolbarMouse {
                     self.anchor_br = Some((right, bottom));
                     let _ = self.events.send(UiEvent::ToolbarMoved { right, bottom });
                 } else if let Some(action) = self.cell_at(cx, cy) {
-                    if matches!(action, ToolbarAction::OpenSettings) {
-                        // 设置键 = 弹出功能主菜单（贴着工具栏，避免遮挡它）。
-                        let _ = self
-                            .events
-                            .send(UiEvent::RequestMainMenu(self.menu_anchor()));
-                    } else {
-                        // 其它单元格：按下未拖动 → 抬起时触发切换
-                        let _ = self.events.send(UiEvent::Toolbar(action));
-                    }
+                    let _ = self.events.send(UiEvent::Toolbar(action));
                 }
                 Some(LRESULT(0))
             }

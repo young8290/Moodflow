@@ -1158,11 +1158,13 @@ mod tests {
             "前置条件：出厂默认不该有显式会话态绑定，否则本测试证明不了什么"
         );
         let compiled = Compiler::new(cfg).compile();
-        // 默认 page_keys 含 pageupdown、highlight_keys 含 arrows、select_key_groups 含 semicolon_quote。
+        // 默认 page_keys 含 pageupdown、highlight_keys 含 arrows/left_right、select_key_groups 含 semicolon_quote。
         for (vk, label) in [
             (VK_PRIOR, "PageUp（page_keys 默认）"),
             (VK_NEXT, "PageDown（page_keys 默认）"),
             (VK_UP, "↑（highlight_keys 默认）"),
+            (VK_LEFT, "←（highlight_keys 默认）"),
+            (VK_RIGHT, "→（highlight_keys 默认）"),
             (VK_OEM_1, "分号（select_key_groups 默认）"),
         ] {
             assert!(

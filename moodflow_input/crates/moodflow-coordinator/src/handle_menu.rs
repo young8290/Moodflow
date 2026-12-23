@@ -1417,7 +1417,7 @@ impl Coordinator {
             .send(UiCommand::OpenPath(d.display().to_string()));
     }
 
-    /// 统一的「打开设置」入口：优先启动同目录的 wind_setting 桌面应用并跳转到指定页
+    /// 统一的「打开设置」入口：默认启动同目录的 Hub 设置窗口，带页或参数时回落到旧设置程序
     /// （`--page <name>`，name 为 wind_setting cli 的规范页 id：
     /// schema/input/keys/ui/dict/advanced/about，旧 web 别名如 dictionary 不被识别）；
     /// 找不到桌面应用再回退到内嵌 web 配置（签发 token 构造 URL，page 以 `#<name>` 片段附加）。
@@ -1457,12 +1457,17 @@ impl Coordinator {
             self.push_server.push_to_active(&encoded);
         }
         #[cfg(not(ext_presenter))]
-        if let Some(app) = crate::coordinator::settings_app_path() {
-            if self.push_server.has_clients() {
-                // 设置程序落到它自己所在目录（app 目录），不继承宿主应用的当前目录。
-                let dir = crate::handle_cmdbar::resolve_workdir("setting.open", &app, "");
-                self.push_shell_exec(&app, &args, &dir, "", "");
+        if let Some((app, is_hub)) =
+            crate::coordinator::settings_app_path(page.is_none() && extra.is_empty())
+        {
+            let args = if is_hub {
+                "--open settings".to_string()
             } else {
+                args
+            };
+            // 设置程序落到它自己所在目录。活动客户端不可达时由服务进程启动。
+            let dir = crate::handle_cmdbar::resolve_workdir("setting.open", &app, "");
+            if !self.push_shell_exec(&app, &args, &dir, "", "") {
                 let _ = self.ui_tx.send(UiCommand::OpenApp { path: app, args });
             }
         } else if let Some(url) = crate::coordinator::settings_url() {
@@ -1471,10 +1476,8 @@ impl Coordinator {
                 Some(p) => format!("{url}#{p}"),
                 None => url,
             };
-            if self.push_server.has_clients() {
-                let dir = crate::handle_cmdbar::resolve_workdir("setting.open", &url, "");
-                self.push_shell_exec(&url, "", &dir, "", "");
-            } else {
+            let dir = crate::handle_cmdbar::resolve_workdir("setting.open", &url, "");
+            if !self.push_shell_exec(&url, "", &dir, "", "") {
                 let _ = self.ui_tx.send(UiCommand::OpenPath(url));
             }
         } else {

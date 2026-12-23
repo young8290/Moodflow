@@ -374,13 +374,21 @@ pub(crate) fn settings_url() -> Option<String> {
 /// 故无需感知编译期变体，正式/dev 版自动对应。
 /// macOS 经 CmdOpenSettings(0x0507) 由 .app 按 bundleID 启动设置应用，不需可执行路径，故仅非 macOS。
 #[cfg(not(ext_presenter))]
-pub(crate) fn settings_app_path() -> Option<String> {
+pub(crate) fn settings_app_path(prefer_hub: bool) -> Option<(String, bool)> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
+    let hub = dir.join("moodflow_hub.exe");
+    if prefer_hub && hub.is_file() {
+        return Some((hub.display().to_string(), true));
+    }
     let stem = exe.file_stem()?.to_str()?; // moodflow_input 或 moodflow_input_dev
-    let setting = stem.replacen("moodflow_core", "moodflow_hub", 1);
-    let path = dir.join(format!("{setting}.exe"));
-    path.exists().then(|| path.display().to_string())
+    let setting = if stem.ends_with("_dev") {
+        "wind_setting_dev.exe"
+    } else {
+        "wind_setting.exe"
+    };
+    let path = dir.join(setting);
+    path.is_file().then(|| (path.display().to_string(), false))
 }
 
 /// 组合区「逐步转换」已确认的一段（拼音专属；码表选词消费整串、绝不进入此态）。
@@ -5148,20 +5156,25 @@ impl Coordinator {
         };
         // 候选被反转排列时，高亮移动按**屏幕上看到的方向**走：竖排 + 上翻 + flip_when_above
         // 三者同时成立时，屏幕从上到下是候选 n..1，此时 ↑ 对应的是候选序的「下一个」。
-        // 不区分按键（↑/↓ 与 Shift+Tab/Tab 一并翻转）——这两组都绑在同一对
-        // `highlight_up`/`highlight_down` 上，行为分叉会让「同一个动作两种走向」。
+        // ↑/↓ 与 Shift+Tab/Tab 一并翻转；←/→ 在候选序列中选前一项/后一项。
         //
         // **翻页键不在此列**：页与页之间没有空间关系（新页在原处整体替换），反转只发生在页内。
         //
         // 回卷语义无需另写：反转后视觉最下方是页内第 0 项，按 ↓ 越界 == `move_up` 的
         // 「页首回卷到上一页末项」，两者本就是同一件事。
-        // 候选矩阵（ui.candidate.matrix，横排）：导航先交给矩阵，不归它时走普通高亮/翻页。
-        if let Some(act) = self.matrix_nav(state, nav) {
+        // 展开的矩阵已接管横向移动；收起时横向移动沿单行候选走，避免把 → 当成 ↓ 展开。
+        let horizontal = matches!(data.key_code, keymap::VK_LEFT | keymap::VK_RIGHT)
+            && matches!(
+                nav,
+                keymap::NavAction::HighlightUp | keymap::NavAction::HighlightDown
+            );
+        if !horizontal && let Some(act) = self.matrix_nav(state, nav) {
             return Some(act);
         }
-        let flipped = self
-            .candidate_flipped
-            .load(std::sync::atomic::Ordering::Relaxed);
+        let flipped = !horizontal
+            && self
+                .candidate_flipped
+                .load(std::sync::atomic::Ordering::Relaxed);
         let changed = match nav {
             keymap::NavAction::HighlightUp if flipped => self.move_down(state),
             keymap::NavAction::HighlightDown if flipped => self.move_up(state),

@@ -5146,7 +5146,7 @@ fn default_page_keys() -> Vec<String> {
     vec!["pageupdown".to_string(), "minus_equal".to_string()]
 }
 fn default_highlight_keys() -> Vec<String> {
-    vec!["arrows".to_string(), "tab".to_string()]
+    vec!["arrows".into(), "left_right".into(), "tab".into()]
 }
 
 /// 翻页键**组名** → 折算出的 (键名, 动词) 对。组名值域与旧 `NavKeys::from_config` 一一对应。
@@ -5186,6 +5186,10 @@ fn highlight_key_group_binds(group: &str) -> &'static [(&'static str, SessionAct
         "arrows" => &[
             ("up", SessionAction::HighlightUp),
             ("down", SessionAction::HighlightDown),
+        ],
+        "left_right" => &[
+            ("left", SessionAction::HighlightUp),
+            ("right", SessionAction::HighlightDown),
         ],
         "tab" => &[
             ("shift+tab", SessionAction::HighlightUp),
@@ -10141,8 +10145,7 @@ mod tests {
         );
     }
 
-    /// 出厂默认（`page_keys = [pageupdown, minus_equal]` / `highlight_keys = [arrows, tab]`）
-    /// 折算后必须逐键等价于旧 `NavKeys::from_config` 的产物——否则升级即回归。
+    /// 出厂翻页和高亮键逐键展开为会话动作。
     #[test]
     fn nav_keys_fold_into_session_actions_preserving_defaults() {
         let c = Config::default();
@@ -10154,6 +10157,8 @@ mod tests {
             ("equal", "page_next"),
             ("up", "highlight_up"),
             ("down", "highlight_down"),
+            ("left", "highlight_up"),
+            ("right", "highlight_down"),
             ("tab", "highlight_down"),
             ("shift+tab", "highlight_up"),
         ] {
@@ -10421,7 +10426,7 @@ mod tests {
                 "page 组 {g} 应展开出两个键"
             );
         }
-        for g in ["arrows", "tab"] {
+        for g in ["arrows", "left_right", "tab"] {
             assert_eq!(
                 highlight_key_group_binds(g).len(),
                 2,

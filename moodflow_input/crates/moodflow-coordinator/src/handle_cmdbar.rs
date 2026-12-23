@@ -476,13 +476,15 @@ impl ProcessRunner for CoordProc {
         #[cfg(not(ext_presenter))]
         {
             match self.0.upgrade() {
-                Some(c) => c.push_shell_exec(
-                    spec.cmd,
-                    &shell_quote_args(spec.args),
-                    &dir,
-                    spec.verb,
-                    spec.show,
-                ),
+                Some(c) => {
+                    c.push_shell_exec(
+                        spec.cmd,
+                        &shell_quote_args(spec.args),
+                        &dir,
+                        spec.verb,
+                        spec.show,
+                    );
+                }
                 None => warn!("proc.run: coordinator 已释放，跳过执行 {:?}", spec.cmd),
             }
             Ok(())
@@ -922,7 +924,9 @@ impl UrlOpener for CoordOpener {
             match self.0.upgrade() {
                 // open 不暴露 verb/show：它的语义就是"按系统默认方式打开"，
                 // 需要指定动词或窗口状态时用 proc.run。
-                Some(c) => c.push_shell_exec(target, "", &dir, "", ""),
+                Some(c) => {
+                    c.push_shell_exec(target, "", &dir, "", "");
+                }
                 None => warn!("open: coordinator 已释放，跳过执行 {target:?}"),
             }
             Ok(())

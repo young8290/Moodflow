@@ -11,6 +11,7 @@ use moodflow_bridge::handler::{KeyEventData, MessageHandler};
 use moodflow_config::Config;
 use moodflow_coordinator::Coordinator;
 use moodflow_ipc::protocol::{EVENT_KEY_DOWN, EVENT_KEY_UP, MOD_CAPSLOCK, MOD_SHIFT};
+use moodflow_keys::keymap;
 use std::path::PathBuf;
 
 fn data_dir() -> PathBuf {
@@ -175,6 +176,27 @@ fn tab_defaults_to_highlight_not_paging() {
     let (page1, sel1, _) = coord.debug_page_info();
     assert_eq!(page1, page0, "默认配置下 Tab 不该翻页");
     assert_ne!(sel1, sel0, "默认配置下 Tab 应移动高亮");
+}
+
+/// 诉求三：出厂高亮键组包含左右方向键，候选存在时左右移动当前高亮项。
+#[test]
+fn left_right_move_highlight_when_candidates_shown() {
+    if !has_schemas() {
+        return;
+    }
+    let coord = Coordinator::new_headless(cfg_with(&[]), Some(&data_dir()));
+    type_until_multipage(&coord);
+    let (_, index0, _) = coord.debug_page_info();
+
+    coord.handle_key_event(&key(keymap::VK_RIGHT, 0, EVENT_KEY_DOWN));
+    let (page1, index1, _) = coord.debug_page_info();
+    assert_eq!(page1, 0, "左右移动不应翻页");
+    assert_eq!(index1, index0 + 1, "→ 应移动到后一候选");
+
+    coord.handle_key_event(&key(keymap::VK_LEFT, 0, EVENT_KEY_DOWN));
+    let (page2, index2, _) = coord.debug_page_info();
+    assert_eq!(page2, 0, "左右移动不应翻页");
+    assert_eq!(index2, index0, "← 应回到前一候选");
 }
 
 /// 用户明确要求的门控：**没配 `capslock` 就不装全局钩子**。
