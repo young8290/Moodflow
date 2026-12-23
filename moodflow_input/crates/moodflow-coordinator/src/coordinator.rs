@@ -374,13 +374,9 @@ pub(crate) fn settings_url() -> Option<String> {
 /// 故无需感知编译期变体，正式/dev 版自动对应。
 /// macOS 经 CmdOpenSettings(0x0507) 由 .app 按 bundleID 启动设置应用，不需可执行路径，故仅非 macOS。
 #[cfg(not(ext_presenter))]
-pub(crate) fn settings_app_path(prefer_hub: bool) -> Option<(String, bool)> {
+pub(crate) fn settings_app_path() -> Option<String> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
-    let hub = dir.join("moodflow_hub.exe");
-    if prefer_hub && hub.is_file() {
-        return Some((hub.display().to_string(), true));
-    }
     let stem = exe.file_stem()?.to_str()?; // moodflow_input 或 moodflow_input_dev
     let setting = if stem.ends_with("_dev") {
         "wind_setting_dev.exe"
@@ -388,7 +384,7 @@ pub(crate) fn settings_app_path(prefer_hub: bool) -> Option<(String, bool)> {
         "wind_setting.exe"
     };
     let path = dir.join(setting);
-    path.is_file().then(|| (path.display().to_string(), false))
+    path.is_file().then(|| path.display().to_string())
 }
 
 /// 组合区「逐步转换」已确认的一段（拼音专属；码表选词消费整串、绝不进入此态）。
