@@ -893,7 +893,10 @@ impl Coordinator {
                     KeyAction::Consumed
                 }
             }
-            k if let Some(ch) = numpad_char(k) => {
+            k if numpad_char(k).is_some() => {
+                let Some(ch) = numpad_char(k) else {
+                    unreachable!("numpad guard matched without a character")
+                };
                 // 小键盘 direct 语义（follow_main 时键已在入口归一化为主键盘键，走上面的数字
                 // 选词臂）：拼音缓冲是**编码**，数字不是合法拼音 → 顶屏「已转换前缀 + 当前高亮
                 // 候选」再接着输出该字符并退出，已打的码不丢。
@@ -982,32 +985,6 @@ impl Coordinator {
                     caret_pos,
                 }
             }
-            // 非字母码元（双拼布局的符号韵母键，如微软/搜狗/紫光的 `;` = ing）。
-            // 判据与产出同源，见 [`Self::temp_pinyin_code_char`]——全拼与纯字母布局下它恒
-            // 返回 `None`，这条臂等于不存在。
-            //
-            // ★ 位置：排在 Esc / 退格 / 空格 / 回车 / 数字选词 / 小键盘 / 分隔符**之后**，
-            // 只抢下方 `_` 兜底臂的键。主输入路的闸门比这更靠前（在选词与翻页之前），
-            // 这里刻意保守——临拼里那些键各有明确语义，而双拼布局的码元集只会含符号键，
-            // 与它们本就不相交；真正需要夺回来的只有兜底臂那条「其它键 → 上屏高亮候选」，
-            // `;` 正是在那里被当成次选键、把首选打了出去。
-            _ if data.modifiers & MOD_SHORTCUT == 0
-                && let Some(ch) = self.temp_pinyin_code_char(state, data) =>
-            {
-                preedit_cursor::BufEdit::new(
-                    &mut state.temp_pinyin_buffer,
-                    &mut state.temp_pinyin_cursor,
-                )
-                .insert(ch);
-                self.update_temp_pinyin_candidates(state);
-                let display = state.preedit.clone();
-                let caret_pos = self.overlay_caret(state);
-                self.notify_ui_update(state);
-                KeyAction::UpdateComposition {
-                    text: display,
-                    caret_pos,
-                }
-            }
             // 守卫条件在入口的 `overlay_ctrl_alt_guard` 之后已恒真（Ctrl/Alt 组合到不了这里），
             // 保留作纵深防御。它曾是**全仓唯一**一处模式内 Ctrl 判定，而且只护住了这一条臂。
             keymap::VK_A..=keymap::VK_Z if data.modifiers & MOD_SHORTCUT == 0 => {
@@ -1028,6 +1005,24 @@ impl Coordinator {
                 }
             }
             _ => {
+                // 双拼的符号韵母先于二三候选和顶屏兜底处理；全拼及纯字母布局返回 None。
+                if data.modifiers & MOD_SHORTCUT == 0
+                    && let Some(ch) = self.temp_pinyin_code_char(state, data)
+                {
+                    preedit_cursor::BufEdit::new(
+                        &mut state.temp_pinyin_buffer,
+                        &mut state.temp_pinyin_cursor,
+                    )
+                    .insert(ch);
+                    self.update_temp_pinyin_candidates(state);
+                    let display = state.preedit.clone();
+                    let caret_pos = self.overlay_caret(state);
+                    self.notify_ui_update(state);
+                    return KeyAction::UpdateComposition {
+                        text: display,
+                        caret_pos,
+                    };
+                }
                 // 二三候选键
                 if data.modifiers & MOD_SHIFT == 0
                     && let Some(offset) = self.select_key_offset(data.key_code)
@@ -1763,7 +1758,10 @@ impl Coordinator {
                 Self::temp_english_insert(state, '0');
                 refresh(self, state)
             }
-            k if let Some(ch) = numpad_char(k) => {
+            k if numpad_char(k).is_some() => {
+                let Some(ch) = numpad_char(k) else {
+                    unreachable!("numpad guard matched without a character")
+                };
                 // 小键盘 direct 语义（follow_main 时键已在入口归一化成主键盘键，不到达这里）：
                 // 临英缓冲是**文本**不是编码，数字/运算符都是合法内容 → 直接入缓冲，
                 // 「英文数字连输」得以在默认配置下可用。此前小键盘落到下方标点臂被
