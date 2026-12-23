@@ -97,14 +97,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: young8290/moodflow-portable
-          ref: 28f9600c20bfc943cd46102856082fafc18653c5
+          ref: bc921767f61dcdba777d0b019f368614d3f7d47f
           path: moodflow-portable
 
       - name: 检出 moodflow-setting
         uses: actions/checkout@v7
         with:
           repository: young8290/moodflow-setting
-          ref: 1c95a0af6d931e31803e6b83daa230d89d6f2e5f
+          ref: 84ad6a29ef072f1e75f57837127264a9a55280bb
           path: moodflow-setting
 
       # windows-2022 镜像自带 VS2022(含 C++ 工具链)+ CMake + Rust(stable-msvc),
