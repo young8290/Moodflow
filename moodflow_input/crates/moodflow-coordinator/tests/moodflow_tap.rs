@@ -249,7 +249,6 @@ fn coordinator_events_reach_hub() {
         "情绪看板",
         "待确认日程与待办（2）",
         "暂停感知",
-        "Moodflow 设置",
         "关闭 Moodflow 功能",
     ] {
         assert!(labels.iter().any(|l| l == want), "缺 {want}：{labels:?}");

@@ -164,7 +164,7 @@ fn start_guard(tap: Arc<Tap>, wanted: bool) {
     }
 }
 
-fn hub_exe_path() -> PathBuf {
+pub(crate) fn hub_exe_path() -> PathBuf {
     if let Some(p) = std::env::var_os(HUB_EXE_ENV) {
         return PathBuf::from(p);
     }
@@ -464,7 +464,6 @@ impl Coordinator {
                 MenuCmd::MoodflowTogglePause,
                 true,
             ),
-            leaf("Moodflow 设置", MenuCmd::MoodflowOpen(3), linked),
             leaf("关闭 Moodflow 功能", MenuCmd::MoodflowToggleEnabled, true),
         ];
         if !linked {

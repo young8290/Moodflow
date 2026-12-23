@@ -232,7 +232,7 @@ describe('小组件', () => {
 
   it('右键菜单直接响应点击并执行对应命令', async () => {
     const w = await mountWidget()
-    for (const id of ['pause', 'dashboard', 'ime', 'hide']) {
+    for (const id of ['pause', 'dashboard', 'hide']) {
       await w.get('main').trigger('contextmenu')
       await w.get(`[data-action=${id}]`).trigger('click')
       expect(w.find('.context-menu').exists()).toBe(false)
@@ -240,7 +240,7 @@ describe('小组件', () => {
     await flushPromises()
     expect(mocks.pauseSet).toHaveBeenCalledWith(true)
     expect(mocks.openWindow).toHaveBeenCalledWith('dashboard')
-    expect(mocks.busEmit).toHaveBeenCalledWith('mf:settings-nav', 'ime')
+    expect(mocks.busEmit).not.toHaveBeenCalledWith('mf:settings-nav', 'ime')
     expect(mocks.hide).toHaveBeenCalled()
   })
 

@@ -22,7 +22,7 @@ import SpriteOutfit from '@/components/SpriteOutfit.vue'
 import { clock as focusClock } from './focus'
 import SelfReportPanel from './SelfReportPanel.vue'
 import { statusLine } from './statusLine'
-import { onCards, openDashboard, openSettings } from '../shared/bus'
+import { onCards, openDashboard } from '../shared/bus'
 import { takeGreeting } from '../shared/firstRun'
 import { useExplain } from './useExplain'
 import { useCollection } from './useCollection'
@@ -316,11 +316,7 @@ async function run(action: () => Promise<unknown>): Promise<void> {
 const openChatWindow = () => unwrap(commands.openWindow('chat'))
 const openChat = () => run(openChatWindow)
 const openSchedule = () => run(() => openDashboard({ page: 'schedule' }))
-const managePets = () =>
-  run(async () => {
-    await openSettings('pets')
-    outfit.panelOpen.value = false
-  })
+const openDashboardWindow = () => unwrap(commands.openWindow('dashboard'))
 
 const ACTIONS: Record<MenuAction, () => Promise<unknown>> = {
   chat: openChatWindow,
@@ -337,11 +333,8 @@ const ACTIONS: Record<MenuAction, () => Promise<unknown>> = {
   },
   pause: () => status.setPaused(true),
   resume: () => status.setPaused(false),
-  dashboard: () => unwrap(commands.openWindow('dashboard')),
+  dashboard: openDashboardWindow,
   pending: () => openDashboard({ page: 'schedule' }),
-  settings: () => unwrap(commands.openWindow('settings')),
-  ime: () => openSettings('ime'),
-  sensing: () => openSettings('sense'),
   hide: () => getCurrentWindow().hide(),
 }
 
@@ -534,7 +527,6 @@ onBeforeUnmount(() => {
           :builtin="pet.sheet.value?.builtin !== false"
           @equip="equip"
           @close="outfit.panelOpen.value = false"
-          @manage="managePets"
         />
         <FocusPanel
           v-if="focus.panelOpen.value"
@@ -596,7 +588,7 @@ onBeforeUnmount(() => {
             class="local-badge"
             type="button"
             :title="t('widget.offline_hint')"
-            @click="run(ACTIONS.sensing)"
+            @click="run(openDashboardWindow)"
           >
             {{ t('widget.offline_badge') }}
           </button>

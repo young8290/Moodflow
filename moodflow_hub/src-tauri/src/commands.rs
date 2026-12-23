@@ -622,6 +622,45 @@ pub async fn open_window(app: AppHandle, target: WindowTarget) -> Result<(), UiE
     windows::open(&app, target)
 }
 
+/// 从统一的情绪看板入口打开独立的输入法设置面板。
+#[tauri::command]
+#[specta::specta]
+pub fn open_ime_settings() -> Result<(), UiError> {
+    #[cfg(windows)]
+    {
+        let exe_dir = std::env::current_exe()
+            .ok()
+            .and_then(|path| path.parent().map(std::path::Path::to_owned))
+            .ok_or_else(|| {
+                UiError::new("ime.settings_unavailable", "error.ime_settings_unavailable")
+            })?;
+        let names = if cfg!(debug_assertions) {
+            ["wind_setting_dev.exe", "wind_setting.exe"]
+        } else {
+            ["wind_setting.exe", "wind_setting_dev.exe"]
+        };
+        let path = names
+            .iter()
+            .map(|name| exe_dir.join(name))
+            .find(|path| path.is_file())
+            .ok_or_else(|| {
+                UiError::new("ime.settings_unavailable", "error.ime_settings_unavailable")
+            })?;
+        std::process::Command::new(path)
+            .arg("--page=input")
+            .current_dir(exe_dir)
+            .spawn()
+            .map_err(|error| UiError::internal("ime.settings_spawn", error))?;
+        return Ok(());
+    }
+
+    #[cfg(not(windows))]
+    Err(UiError::new(
+        "ime.settings_unavailable",
+        "error.ime_settings_unavailable",
+    ))
+}
+
 /// 本次启动时数据库损坏、已备份并重建（FR-DAT-01）：小组件一句话区提示 `error.db_rebuilt`。
 /// 只有第一次调用返回真，小组件重开不会再提示（ADR 0036）。
 #[tauri::command]

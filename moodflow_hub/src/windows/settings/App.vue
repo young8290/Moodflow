@@ -33,7 +33,6 @@ const SECTIONS: { id: SectionId; title: CopyKey; component: Component }[] = [
   { id: 'privacy_about', title: 'settings.privacy_about', component: AboutSection },
 ]
 
-// 从托盘或桌宠打开设置时，默认先看“输入法”。
 const current = ref<SectionId>(location.hash === '#about' ? 'privacy_about' : 'ime')
 const page = ref<HTMLElement | null>(null)
 let unlisten: (() => void) | undefined

@@ -1417,12 +1417,8 @@ impl Coordinator {
             .send(UiCommand::OpenPath(d.display().to_string()));
     }
 
-    /// 统一的「打开设置」入口：默认启动同目录的 wind_setting 独立输入法设置面板。
-    /// 带页或参数时仍使用同一个设置程序（`--page <name>`，name 为 wind_setting cli 的规范页 id：
-    /// schema/input/keys/ui/dict/advanced/about，旧 web 别名如 dictionary 不被识别）；
-    /// 找不到桌面应用再回退到内嵌 web 配置（签发 token 构造 URL，page 以 `#<name>` 片段附加）。
-    /// page=None 打开默认页。设置/词库管理/关于等菜单项统一经此函数。
-    ///
+    /// 普通设置入口打开情绪看板。带页请求和没有 Hub 的安装使用独立设置程序，
+    /// 找不到设置程序时再回退到内嵌 web 配置。
     /// 执行路径：有 TSF 连接时经 IPC 让宿主进程执行 ShellExecuteW（有前台权限，能拉窗口到前面）；
     /// 无 TSF 连接时回退到服务进程侧直接启动。
     pub(crate) fn open_settings(&self, page: Option<&str>) {
@@ -1457,7 +1453,16 @@ impl Coordinator {
             self.push_server.push_to_active(&encoded);
         }
         #[cfg(not(ext_presenter))]
-        if let Some(app) = crate::coordinator::settings_app_path() {
+        let (app, args) = {
+            let hub = crate::moodflow::hub_exe_path();
+            if page.is_none() && extra.is_empty() && hub.is_file() {
+                (Some(hub.display().to_string()), "--open dashboard".into())
+            } else {
+                (crate::coordinator::settings_app_path(), args)
+            }
+        };
+        #[cfg(not(ext_presenter))]
+        if let Some(app) = app {
             // 设置程序落到它自己所在目录。活动客户端不可达时由服务进程启动。
             let dir = crate::handle_cmdbar::resolve_workdir("setting.open", &app, "");
             if !self.push_shell_exec(&app, &args, &dir, "", "") {

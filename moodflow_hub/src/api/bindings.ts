@@ -78,6 +78,8 @@ export const commands = {
 	consentSet: (item: ConsentItem, granted: boolean) => typedError<ConsentState, UiError>(__TAURI_INVOKE("consent_set", { item, granted })),
 	/**  必须是 async：同步命令跑在主线程，在 Windows 上同步命令里建窗口会死锁（wry#583）。 */
 	openWindow: (target: WindowTarget) => typedError<null, UiError>(__TAURI_INVOKE("open_window", { target })),
+	/**  从统一的情绪看板入口打开独立的输入法设置面板。 */
+	openImeSettings: () => typedError<null, UiError>(__TAURI_INVOKE("open_ime_settings")),
 	/**
 	 *  全局快捷键的注册结果（FR-ENT-04，设置页“常规”）：`conflict` 为真的是设了但没注册上（被别的软件占用，
 	 *  或与另一项重复），界面提示换一个，不弹窗打扰（07 FR-ENT-04）。

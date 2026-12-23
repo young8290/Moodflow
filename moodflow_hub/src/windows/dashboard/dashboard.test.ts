@@ -213,6 +213,7 @@ vi.mock('@/api', async (orig) => ({
     todoComplete: rec('todoComplete'),
     todoCreate: rec('todoCreate', 3),
     openWindow: rec('openWindow'),
+    openImeSettings: rec('openImeSettings'),
   },
   events: {
     statusChanged: { listen: async () => () => {} },
@@ -376,6 +377,13 @@ describe('情绪看板', () => {
     mocks.listeners['mf:dashboard-nav']!({ payload: { page: 'schedule' } })
     await flushPromises()
     expect(w.find('h1').text()).toBe('日程与待办')
+    const [moodflow, ime] = w.findAll('.settings-links button')
+    await moodflow!.trigger('click')
+    await ime!.trigger('click')
+    await flushPromises()
+    expect(mocks.call).toHaveBeenCalledWith('openWindow', 'settings')
+    expect(mocks.emit).toHaveBeenCalledWith('mf:settings-nav', 'general')
+    expect(mocks.call).toHaveBeenCalledWith('openImeSettings')
   })
 
   it('今日：今天的自评按时间倒序，只显示选项，不显示备注（看板不显示原文）', async () => {
@@ -480,7 +488,7 @@ describe('情绪日历（FR-DSH-03）', () => {
     expect(w.find('.detail').text()).toContain('那天写的')
     expect(w.find('.detail').text()).not.toContain('别的天')
     expect(w.find('.detail .d-tag').text()).toBe('AI 辅助生成')
-    await w.find('nav ~ main .d-head button[aria-label="下个月"]').trigger('click')
+    await w.get('main button[aria-label="下个月"]').trigger('click')
     await flushPromises()
     expect(mocks.call).toHaveBeenLastCalledWith('monthMoods', expect.stringMatching(/^\d{4}-\d{2}$/))
   })

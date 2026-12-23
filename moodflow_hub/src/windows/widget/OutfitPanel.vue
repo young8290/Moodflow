@@ -7,7 +7,7 @@ import SpriteOutfit from '@/components/SpriteOutfit.vue'
 import { t, type CopyKey } from '@/i18n'
 
 const props = defineProps<{ view: CollectionView; builtin: boolean }>()
-const emit = defineEmits<{ equip: [item: string | null]; close: []; manage: [] }>()
+const emit = defineEmits<{ equip: [item: string | null]; close: [] }>()
 const root = ref<HTMLElement | null>(null)
 
 const name = (id: string) => t(`collection.item_${id}` as CopyKey)
@@ -64,7 +64,6 @@ onMounted(() => root.value?.focus({ preventScroll: true }))
       <button v-if="view.equipped && builtin" type="button" @click.stop="emit('equip', null)">
         {{ t('collection.none') }}
       </button>
-      <button type="button" @click.stop="emit('manage')">{{ t('collection.manage') }}</button>
     </div>
   </div>
 </template>

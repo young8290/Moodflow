@@ -1,6 +1,6 @@
 // 小组件右键菜单（07 FR-WGT-06）。菜单项按规格顺序排列：
 // “隐藏小组件”在菜单底部单独渲染。
-// 专注中显示“结束专注”，否则“开始专注…”（FR-RST-10）。换装入口也用来查看解锁进度和打开桌宠设置。
+// 专注中显示“结束专注”，否则“开始专注…”（FR-RST-10）。换装入口也用来查看解锁进度。
 // “待确认日程与待办”带上数量（FR-ENT-01 同一写法：为 0 时不显示数字），点了打开看板“日程与待办”页。
 import type { StatusSnapshot } from '@/api'
 import { t } from '@/i18n'
@@ -15,9 +15,6 @@ export type MenuAction =
   | 'resume'
   | 'dashboard'
   | 'pending'
-  | 'settings'
-  | 'ime'
-  | 'sensing'
   | 'hide'
 
 export interface MenuEntry {
@@ -28,18 +25,7 @@ export interface MenuEntry {
 export function menuEntries(s: StatusSnapshot | null, pending = 0, focusing = false): MenuEntry[] {
   const pause: MenuAction = s?.paused ? 'resume' : 'pause'
   const focus: MenuAction = focusing ? 'focus_stop' : 'focus'
-  const ids: MenuAction[] = [
-    'chat',
-    'self_report',
-    focus,
-    'outfit',
-    pause,
-    'sensing',
-    'dashboard',
-    'pending',
-    'ime',
-    'settings',
-  ]
+  const ids: MenuAction[] = ['chat', 'self_report', focus, 'outfit', pause, 'dashboard', 'pending']
   // “我现在…”与状态行的 ✎ 共用一条文案
   const text = (id: MenuAction) => {
     if (id === 'self_report') return t('widget.self_report_prompt')

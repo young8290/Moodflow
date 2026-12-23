@@ -5,7 +5,8 @@
 // 地址栏 #weekly 等也能直接打开对应页。
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
 import type { UnlistenFn } from '@tauri-apps/api/event'
-import { t, type CopyKey } from '@/i18n'
+import { commands, unwrap } from '@/api'
+import { errorText, t, type CopyKey } from '@/i18n'
 import CalendarPage from './CalendarPage.vue'
 import ChatDiaryPage from './ChatDiaryPage.vue'
 import MailboxPage from './MailboxPage.vue'
@@ -18,7 +19,13 @@ import CapturePage from './CapturePage.vue'
 import SchedulePage from './SchedulePage.vue'
 import TodayPage from './TodayPage.vue'
 import WeeklyPage from './WeeklyPage.vue'
-import { onDashboardNav, takeDashboardNav, type DashboardNav, type DashboardPage } from '../shared/bus'
+import {
+  onDashboardNav,
+  openSettings,
+  takeDashboardNav,
+  type DashboardNav,
+  type DashboardPage,
+} from '../shared/bus'
 import './dashboard.css'
 
 const WorkspacePage = defineAsyncComponent(() => import('./WorkspacePage.vue'))
@@ -46,6 +53,7 @@ const PAGES: { id: DashboardPage; title: CopyKey; component: Component }[] = [
 const fromHash = PAGES.find((p) => `#${p.id}` === location.hash)?.id
 const initial = takeDashboardNav()
 const current = ref<DashboardPage>(initial?.page ?? fromHash ?? 'today')
+const settingsError = ref<string | null>(null)
 const activePage = ref<{ canLeave?: () => Promise<boolean> } | null>(null)
 /** 跳页时带来的定位（打开哪条日程的编辑框、哪封信）；只给对应的页 */
 const nav = ref<DashboardNav | null>(initial)
@@ -67,6 +75,18 @@ async function go(id: DashboardPage): Promise<void> {
   nav.value = null
 }
 
+async function launchSettings(open: () => Promise<unknown>): Promise<void> {
+  settingsError.value = null
+  try {
+    await open()
+  } catch (e) {
+    settingsError.value = errorText(e)
+  }
+}
+
+const openMoodflowSettings = () => launchSettings(() => openSettings('general'))
+const openImeSettings = () => launchSettings(() => unwrap(commands.openImeSettings()))
+
 onMounted(async () => {
   try {
     unlisten = await onDashboardNav(async (n) => {
@@ -84,19 +104,30 @@ onBeforeUnmount(() => unlisten?.())
 
 <template>
   <div class="layout">
-    <nav class="nav">
-      <button
-        v-for="p in PAGES"
-        :key="p.id"
-        class="nav-item"
-        :class="{ active: current === p.id }"
-        :aria-current="current === p.id ? 'page' : undefined"
-        @click="go(p.id)"
-      >
-        {{ t(p.title) }}
-      </button>
-    </nav>
+    <aside class="sidebar">
+      <nav class="nav" :aria-label="t('window.dashboard')">
+        <button
+          v-for="p in PAGES"
+          :key="p.id"
+          class="nav-item"
+          :class="{ active: current === p.id }"
+          :aria-current="current === p.id ? 'page' : undefined"
+          @click="go(p.id)"
+        >
+          {{ t(p.title) }}
+        </button>
+      </nav>
+      <div class="settings-links">
+        <button class="nav-item" type="button" @click="openMoodflowSettings">
+          {{ t('window.settings') }}
+        </button>
+        <button class="nav-item" type="button" @click="openImeSettings">
+          {{ t('dashboard.settings.ime') }}
+        </button>
+      </div>
+    </aside>
     <main class="page">
+      <p v-if="settingsError" class="d-error" role="alert">{{ settingsError }}</p>
       <component :is="page().component" :key="current" ref="activePage" v-bind="pageProps()" />
     </main>
   </div>
@@ -108,16 +139,32 @@ onBeforeUnmount(() => unlisten?.())
   height: 100%;
 }
 
-.nav {
-  overflow-y: auto;
+.sidebar {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: var(--mf-sp-1);
   width: 180px;
   padding: var(--mf-sp-4) var(--mf-sp-3);
   border-right: 1px solid var(--mf-border);
   background: var(--mf-surface-2);
+}
+
+.nav,
+.settings-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-sp-1);
+}
+
+.nav {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.settings-links {
+  margin-top: var(--mf-sp-2);
+  padding-top: var(--mf-sp-2);
+  border-top: 1px solid var(--mf-border);
 }
 
 .nav-item {
@@ -128,7 +175,8 @@ onBeforeUnmount(() => unlisten?.())
   text-align: left;
 }
 
-.nav-item.active {
+.nav-item.active,
+.settings-links .nav-item:hover {
   background: var(--mf-surface);
 }
 

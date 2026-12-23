@@ -83,11 +83,6 @@ description       = "和晴晴聊聊、看看心情、管理日程"
 app_user_model_id = "com.moodflow.hub"
 
 [[shortcut]]
-target   = "{setting_exe}"
-name     = "{display_name} 设置"
-location = "start_menu"                   # start_menu | desktop
-
-[[shortcut]]
 target   = "uninstall.exe"
 name     = "卸载 {display_name}"
 location = "start_menu"

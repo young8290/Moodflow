@@ -219,7 +219,8 @@ impl SensePort for ShellPort {
             OpenTarget::Dashboard | OpenTarget::Schedule => {
                 windows::open(&self.app, WindowTarget::Dashboard)
             }
-            OpenTarget::Settings => windows::open(&self.app, WindowTarget::Settings),
+            // 设置入口统一先到情绪看板，具体的 Moodflow 设置和输入法设置由看板内两个入口打开。
+            OpenTarget::Settings => windows::open(&self.app, WindowTarget::Dashboard),
             OpenTarget::Onboarding => windows::open(&self.app, WindowTarget::Onboarding),
             OpenTarget::Library => windows::open_library(&self.app),
             OpenTarget::Translation => windows::open_translation(&self.app),
